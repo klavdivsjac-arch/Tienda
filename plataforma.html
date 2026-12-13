@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>Catalogo_de_ventas_v41_2026-12-12_2234</title>
+<title>Catalogo_de_ventas_v42_2026-12-13_1505</title>
 <link rel="manifest" id="pwa-manifest">
 <meta name="theme-color" content="#F5F6F8">
 <meta name="description" content="Mirá los productos y pedí por WhatsApp.">
@@ -974,7 +974,7 @@ function catInfo(slug){ return CATEGORIES.find(c=>c.slug===slug) || customCats()
 function catNorm(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim(); }
 function catSlugFor(text){
   const n = catNorm(text); if(!n) return {slug:'otros', name:''};
-  const hit = CATEGORIES.find(c=>catNorm(c.name)===n) || Object.values(customCats()).find(c=>catNorm(c.name)===n);
+  const hit = CATEGORIES.find(c=>catNorm(c.name)===n) || (n.length>=4 && CATEGORIES.find(c=>c.slug!=='otros' && catNorm(c.name).startsWith(n+' '))) || Object.values(customCats()).find(c=>catNorm(c.name)===n);
   if(hit) return {slug:hit.slug, name: CATEGORIES.some(c=>c.slug===hit.slug) ? '' : hit.name};
   return {slug:'c-'+n.replace(/ /g,'-').slice(0,30), name:String(text).trim().slice(0,40)};
 }
@@ -1087,43 +1087,48 @@ function xlRelTarget(base, target){ if(target.startsWith('/')) return target.sli
 async function xlsxRead(buf){
   const z = await unzipAll(buf);
   const wb = z['xl/workbook.xml'] ? xmlDoc(await z.__get('xl/workbook.xml')) : null; if(!wb) throw new Error('El archivo no parece un Excel (.xlsx).');
-  const sheet = wb.getElementsByTagNameNS('*','sheet')[0]; const rid = sheet && (sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id') || sheet.getAttribute('r:id'));
-  const rels = xmlDoc(await z.__get('xl/_rels/workbook.xml.rels')); let path = 'xl/worksheets/sheet1.xml';
-  Array.from(rels.getElementsByTagNameNS('*','Relationship')).forEach(r=>{ if(r.getAttribute('Id')===rid) path = xlRelTarget('xl/workbook.xml', r.getAttribute('Target')); });
+  const RN = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const rels = xmlDoc(await z.__get('xl/_rels/workbook.xml.rels')); const relMap = {};
+  Array.from(rels.getElementsByTagNameNS('*','Relationship')).forEach(r=>{ relMap[r.getAttribute('Id')] = xlRelTarget('xl/workbook.xml', r.getAttribute('Target')); });
   const sst = []; if(z['xl/sharedStrings.xml']){ const d = xmlDoc(await z.__get('xl/sharedStrings.xml')); Array.from(d.getElementsByTagNameNS('*','si')).forEach(si=>sst.push(xlText(si))); }
-  const sd = xmlDoc(await z.__get(path)); const rows = [];
-  Array.from(sd.getElementsByTagNameNS('*','row')).forEach(rw=>{
-    const ri = (Number(rw.getAttribute('r'))||rows.length+1)-1; const arr = rows[ri] || (rows[ri] = []);
-    Array.from(rw.getElementsByTagNameNS('*','c')).forEach(c=>{
-      const ci = xlColIdx(c.getAttribute('r')), t = c.getAttribute('t'); const vEl = c.getElementsByTagNameNS('*','v')[0]; let v = vEl ? vEl.textContent : '';
-      if(t==='s') v = sst[Number(v)]||''; else if(t==='inlineStr') v = xlText(c.getElementsByTagNameNS('*','is')[0]); else if(t==='b') v = v==='1' ? 'sí' : 'no';
-      else if(t!=='str' && v!=='' && /[eE]/.test(v) && isFinite(Number(v))) v = String(Number(v));
-      arr[ci] = v;
+  const cellImgs = Object.keys(z).some(k=>k.startsWith('xl/richData/'));
+  const sheets = [];
+  for(const sh of Array.from(wb.getElementsByTagNameNS('*','sheet'))){
+    const rid = sh.getAttributeNS(RN,'id') || sh.getAttribute('r:id'); const path = relMap[rid]; const name = sh.getAttribute('name') || ('Hoja'+(sheets.length+1));
+    if(!path || !z[path]) continue;
+    const sd = xmlDoc(await z.__get(path)); const rows = [];
+    Array.from(sd.getElementsByTagNameNS('*','row')).forEach(rw=>{
+      const ri = (Number(rw.getAttribute('r'))||rows.length+1)-1; const arr = rows[ri] || (rows[ri] = []);
+      Array.from(rw.getElementsByTagNameNS('*','c')).forEach(c=>{
+        const ci = xlColIdx(c.getAttribute('r')), t = c.getAttribute('t'); const vEl = c.getElementsByTagNameNS('*','v')[0]; let v = vEl ? vEl.textContent : '';
+        if(t==='s') v = sst[Number(v)]||''; else if(t==='inlineStr') v = xlText(c.getElementsByTagNameNS('*','is')[0]); else if(t==='b') v = v==='1' ? 'sí' : 'no';
+        else if(t!=='str' && v!=='' && /[eE]/.test(v) && isFinite(Number(v))) v = String(Number(v));
+        arr[ci] = v;
+      });
     });
-  });
-  for(let i=0;i<rows.length;i++){ rows[i] = rows[i] || []; for(let j=0;j<rows[i].length;j++) if(rows[i][j]===undefined) rows[i][j] = ''; }
-  // fotos pegadas (flotantes)
-  const pics = []; let cellImgs = Object.keys(z).some(k=>k.startsWith('xl/richData/'));
-  try{
-    const relPath = path.replace(/([^/]+)$/, '_rels/$1.rels');
-    if(z[relPath]){
-      const sr = xmlDoc(await z.__get(relPath)); const dr = Array.from(sr.getElementsByTagNameNS('*','Relationship')).find(r=>/\/drawing$/.test(r.getAttribute('Type')||''));
-      if(dr){
-        const dpath = xlRelTarget(path, dr.getAttribute('Target')); const dd = xmlDoc(await z.__get(dpath));
-        const drel = dpath.replace(/([^/]+)$/, '_rels/$1.rels'); const map = {};
-        if(z[drel]) Array.from(xmlDoc(await z.__get(drel)).getElementsByTagNameNS('*','Relationship')).forEach(r=>{ map[r.getAttribute('Id')] = xlRelTarget(dpath, r.getAttribute('Target')); });
-        const RN = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-        for(const an of Array.from(dd.documentElement.children)){
-          const fr = an.getElementsByTagNameNS('*','from')[0]; const bl = an.getElementsByTagNameNS('*','blip')[0]; if(!fr || !bl) continue;
-          const row = Number(fr.getElementsByTagNameNS('*','row')[0].textContent), col = Number(fr.getElementsByTagNameNS('*','col')[0].textContent);
-          const target = map[bl.getAttributeNS(RN,'embed') || bl.getAttribute('r:embed')]; if(!target || !z[target]) continue;
-          const ext = (target.split('.').pop()||'').toLowerCase(); if(!/^(png|jpe?g|gif|webp|bmp)$/.test(ext)) continue;
-          pics.push({row, col, bytes: await z.__get(target), mime: ext==='png'?'image/png':(ext==='gif'?'image/gif':(ext==='webp'?'image/webp':(ext==='bmp'?'image/bmp':'image/jpeg')))});
+    for(let i=0;i<rows.length;i++){ rows[i] = rows[i] || []; for(let j=0;j<rows[i].length;j++) if(rows[i][j]===undefined) rows[i][j] = ''; }
+    const pics = [];
+    try{
+      const relPath = path.replace(/([^/]+)$/, '_rels/$1.rels');
+      if(z[relPath]){
+        const sr = xmlDoc(await z.__get(relPath)); const dr = Array.from(sr.getElementsByTagNameNS('*','Relationship')).find(r=>/\/drawing$/.test(r.getAttribute('Type')||''));
+        if(dr){
+          const dpath = xlRelTarget(path, dr.getAttribute('Target')); const dd = xmlDoc(await z.__get(dpath));
+          const drel = dpath.replace(/([^/]+)$/, '_rels/$1.rels'); const map = {};
+          if(z[drel]) Array.from(xmlDoc(await z.__get(drel)).getElementsByTagNameNS('*','Relationship')).forEach(r=>{ map[r.getAttribute('Id')] = xlRelTarget(dpath, r.getAttribute('Target')); });
+          for(const an of Array.from(dd.documentElement.children)){
+            const fr = an.getElementsByTagNameNS('*','from')[0]; const bl = an.getElementsByTagNameNS('*','blip')[0]; if(!fr || !bl) continue;
+            const row = Number(fr.getElementsByTagNameNS('*','row')[0].textContent), col = Number(fr.getElementsByTagNameNS('*','col')[0].textContent);
+            const target = map[bl.getAttributeNS(RN,'embed') || bl.getAttribute('r:embed')]; if(!target || !z[target]) continue;
+            const ext = (target.split('.').pop()||'').toLowerCase(); if(!/^(png|jpe?g|gif|webp|bmp)$/.test(ext)) continue;
+            pics.push({row, col, bytes: await z.__get(target), mime: ext==='png'?'image/png':(ext==='gif'?'image/gif':(ext==='webp'?'image/webp':(ext==='bmp'?'image/bmp':'image/jpeg')))});
+          }
         }
       }
-    }
-  }catch(e){ console.error(e); }
-  return {rows, pics, cellImgs};
+    }catch(e){ console.error(e); }
+    sheets.push({name, rows, pics});
+  }
+  return {sheets, cellImgs};
 }
 function picToDataUrl(p, maxDim){
   return new Promise(res=>{
@@ -1170,6 +1175,7 @@ function xlBackup(){
   try{ localStorage.setItem('mt_lastbackup_'+STORE.id, String(Date.now())); }catch(e){}
   toast('💾 Backup guardado: '+rows.length+' productos'+(skipped?' ('+skipped+' foto(s) sin link no entran)':'')+'.'); const l = document.getElementById('bk-last'); if(l) l.textContent = 'Último backup: ahora mismo.';
 }
+const IMG_COL_RE = /^(imagen|imagenes|foto|fotos|image|images|img|photo|photos|picture|pic|urlimagen|urlfoto|imagenurl|fotourl|imagenlink|linkimagen|linkfoto|fotolink)\d*$/;
 function xlTemplate(){
   const n = 5; const head = XL_HEAD.slice(); for(let i=1;i<=n;i++) head.push('Imagen '+i);
   const ex = [['Remera algodón',45000,60000,20,'Unidad',1,'Ropa','Remera 100% algodón','5:40000|10:35000','activo','producto','S:0|M:0|XL:5000','','','', 'https://ejemplo.com/foto1.jpg','https://ejemplo.com/foto2.jpg','https://ejemplo.com/foto3.jpg','',''],
@@ -4204,7 +4210,7 @@ function parseCSV(text){
   row.push(cur); if(row.some(x=>x.trim()!=='')) rows.push(row);
   return rows;
 }
-const IMP_COLS = {name:['nombre','producto','name','articulo'], price:['precio','price','preciounitario'], stock:['stock','existencia','cantidad'], unit:['unidad','presentacion','unit'], min:['minimo','min','cantidadminima','pedidominimo'], cat:['categoria','category','rubro'], desc:['descripcion','detalle','description'], tiers:['escalas','escala','preciosporcantidad','tiers'], status:['estado','status'], old:['precioanterior','preciotachado','oldprice'], kind:['tipo','kind'], variants:['variantes','variants'], from:['disponibledesde','desde','availablefrom'], low:['avisostockbajo','stockbajo','lowat'], wa:['whatsapppublicacion','whatsappdelapublicacion','wa']};
+const IMP_COLS = {name:['nombre','producto','name','articulo','nombredelproducto','item'], price:['precio','price','preciounitario','preciodeventa','precioventa','pvp','preciopublico','preciofinal'], stock:['stock','existencia','cantidad','stockactual','existencias'], unit:['unidad','presentacion','unit'], min:['minimo','min','cantidadminima','pedidominimo'], cat:['categoria','category','rubro'], desc:['descripcion','detalle','description'], tiers:['escalas','escala','preciosporcantidad','tiers'], status:['estado','status'], old:['precioanterior','preciotachado','oldprice'], kind:['tipo','kind'], variants:['variantes','variants'], from:['disponibledesde','desde','availablefrom'], low:['avisostockbajo','stockbajo','lowat','stockminimo','stockmin'], wa:['whatsapppublicacion','whatsappdelapublicacion','wa']};
 function csvEsc(v){ v = String(v==null?'':v); return /[;"\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
 function downloadText(name, text){
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿'+text], {type:'text/csv;charset=utf-8'})); a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
@@ -4236,55 +4242,75 @@ function impDate(s){
   m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/.exec(s); if(m) return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
   return '';
 }
+function impNum(s){ s = String(s==null?'':s).trim(); if(/^-?\d+[.,]\d{1,2}$/.test(s)) return Math.max(0, Math.round(Number(s.replace(',','.')))); return numOf(s); }
+function impFindHeader(rows){
+  for(let ri=0; ri<Math.min(rows.length,15); ri++){
+    const head = (rows[ri]||[]).map(normK); if(!head.some(Boolean)) continue;
+    const n = head.findIndex(h=>IMP_COLS.name.includes(h)), p = head.findIndex(h=>IMP_COLS.price.includes(h));
+    if(n>=0 && p>=0) return ri;
+  }
+  return -1;
+}
 async function impAnalyze(){
-  const out = document.getElementById('imp-out'); const rows = IMP_XL ? IMP_XL.rows : parseCSV((document.getElementById('imp-text')||{}).value||'');
-  if(rows.length<2){ out.innerHTML = '<p class="hint" style="color:var(--coral);">Elegí un archivo con una fila de títulos y al menos un producto.</p>'; IMPORT = null; return; }
-  const head = (rows[0]||[]).map(normK); const col = {};
-  Object.keys(IMP_COLS).forEach(k=>{ const i = head.findIndex(h=>IMP_COLS[k].includes(h)); if(i>=0) col[k] = i; });
-  const imgCols = []; head.forEach((h,i)=>{ if(/^(imagen|imagenes|foto|fotos|image|images|img)\d*$/.test(h)) imgCols.push(i); });
-  if(col.name==null || col.price==null){ out.innerHTML = '<p class="hint" style="color:var(--coral);">Faltan las columnas <b>Nombre</b> y <b>Precio</b> en la primera fila.</p>'; IMPORT = null; return; }
+  const out = document.getElementById('imp-out');
+  const sheets = IMP_XL ? IMP_XL.sheets : [{name:'CSV', rows:parseCSV((document.getElementById('imp-text')||{}).value||''), pics:[]}];
+  if(!sheets.some(s=>s.rows.length>=2)){ out.innerHTML = '<p class="hint" style="color:var(--coral);">Elegí un archivo con una fila de títulos y al menos un producto.</p>'; IMPORT = null; return; }
   out.innerHTML = '<p class="hint">Revisando…</p>';
-  const picsByRow = {}; if(IMP_XL) IMP_XL.pics.forEach(p=>{ (picsByRow[p.row] = picsByRow[p.row]||[]).push(p); });
   const byName = {}; Object.values(PRODUCTS).forEach(p=>{ byName[normK(p.name)] = p; });
   const seen = new Set(); const list = []; const errors = []; const warns = []; const maxImg = maxProdImages(); let nPhotos = 0;
-  for(let idx=1; idx<rows.length; idx++){
-    const r = rows[idx] || []; if(r.every(x=>String(x==null?'':x).trim()==='')) continue;
-    const line = idx+1; const get = k=>col[k]==null ? undefined : String(r[col[k]]==null?'':r[col[k]]).trim();
-    const name = get('name'); if(!name){ errors.push('Fila '+line+': sin nombre'); continue; }
-    const kindRaw = col.kind!=null ? normK(get('kind')) : '';
-    const priceTxt = get('price')||''; const price = numOf(priceTxt);
-    if(price<=0 && !(priceTxt==='0' || kindRaw.startsWith('serv'))){ errors.push('Fila '+line+' ('+name+'): precio inválido'); continue; }
-    const key = normK(name); if(seen.has(key)){ errors.push('Fila '+line+' ('+name+'): repetido en el archivo'); continue; } seen.add(key);
-    const existing = byName[key] || null; const f = {name, price};
-    if(col.stock!=null) f.stock = numOf(get('stock'));
-    if(col.unit!=null) f.unit = get('unit');
-    if(col.min!=null) f.minQty = Math.max(1, numOf(get('min')));
-    if(col.desc!=null) f.description = get('desc');
-    if(col.cat!=null){ const c = normK(get('cat')); const hit = CATEGORIES.find(x=>x.slug===c || normK(x.name)===c); if(hit) f.category = hit.slug; else if(get('cat')){ const cs = catSlugFor(get('cat')); f.category = cs.slug; f.categoryName = cs.name; } else f.category = 'otros'; }
-    if(col.tiers!=null) f.tiers = String(get('tiers')||'').split(/[|]/).map(s=>s.split(':')).map(a=>({min:numOf(a[0]), price:numOf(a[1])})).filter(t=>t.min>1 && t.price>0).sort((a,b)=>a.min-b.min);
-    if(col.status!=null){ const s = normK(get('status')); f.status = s.startsWith('paus') ? 'pausado' : (s.startsWith('ago') ? 'agotado' : 'activo'); }
-    if(col.old!=null){ const n = numOf(get('old')); f.oldPrice = n>0 ? n : null; }
-    if(col.kind!=null) f.kind = kindRaw.startsWith('serv') ? 'servicio' : 'producto';
-    if(col.variants!=null) f.variants = String(get('variants')||'').split('|').map(s=>s.trim()).filter(Boolean).map(s=>{ const i = s.lastIndexOf(':'); const nm = (i>0 ? s.slice(0,i) : s).trim(); const dl = i>0 ? Number(String(s.slice(i+1)).replace(/\./g,'').replace(',','.')) : 0; const old = existing && (existing.variants||[]).find(v=>v.name===nm); return {...(old||{maxFlavors:0}), name:nm, priceDelta: isFinite(dl)?dl:0}; }).filter(v=>v.name);
-    if(col.from!=null) f.availableFrom = impDate(get('from'));
-    if(col.low!=null){ const n = numOf(get('low')); f.lowAt = n>0 ? n : ''; }
-    if(col.wa!=null) f.waPhone = get('wa');
-    // fotos: links en columnas + fotos pegadas en la fila
-    let urls = [];
-    imgCols.forEach(ci=>{ String(r[ci]==null?'':r[ci]).split(/[\s,;|]+/).filter(Boolean).forEach(u=>{ if(SAFE_URL.test(u) && /^https?:/i.test(u)) urls.push(u); else warns.push('Fila '+line+' ('+name+'): "'+u.slice(0,40)+'" no es un link válido de imagen (tiene que empezar con https://)'); }); });
-    const pics = (picsByRow[idx]||[]).slice().sort((a,b)=>a.col-b.col);
-    for(const pc of pics){ const du = await picToDataUrl(pc, 600); if(du) urls.push(du); else warns.push('Fila '+line+' ('+name+'): una foto pegada no se pudo leer'); }
-    urls = urls.filter((u,i)=>urls.indexOf(u)===i);
-    if(urls.length>maxImg){ warns.push('Fila '+line+' ('+name+'): tu plan permite '+maxImg+' fotos por producto, se usan las primeras '+maxImg); urls = urls.slice(0,maxImg); }
-    if(urls.length){ const cur = existing ? (existing.images||[]).filter(x=>x && x!==PLACEHOLDER_IMG) : []; if(JSON.stringify(cur)!==JSON.stringify(urls)){ f.images = urls; f.__newImgs = true; nPhotos += urls.length; } }
-    list.push({f, existing});
+  const usedSheets = [], ignoredSheets = []; let usedCols = [], ignoredCols = [];
+  for(const sh of sheets){
+    const rows = sh.rows, hi = impFindHeader(rows);
+    if(hi<0){ if(rows.length) ignoredSheets.push(sh.name); continue; }
+    const hraw = rows[hi]; const head = hraw.map(normK); const col = {};
+    Object.keys(IMP_COLS).forEach(k=>{ const i = head.findIndex(h=>IMP_COLS[k].includes(h)); if(i>=0) col[k] = i; });
+    const imgCols = []; head.forEach((h,i)=>{ if(IMG_COL_RE.test(h)) imgCols.push(i); });
+    if(!usedSheets.length){ const u = new Set(Object.values(col).concat(imgCols)); hraw.forEach((t,i)=>{ if(!String(t||'').trim()) return; (u.has(i)?usedCols:ignoredCols).push(String(t).trim()); }); }
+    const picsByRow = {}; (sh.pics||[]).forEach(p=>{ (picsByRow[p.row] = picsByRow[p.row]||[]).push(p); });
+    const pre = sheets.length>1 ? 'Hoja "'+sh.name+'" fila ' : 'Fila '; let count = 0;
+    for(let idx=hi+1; idx<rows.length; idx++){
+      const r = rows[idx] || []; if(r.every(x=>String(x==null?'':x).trim()==='')) continue;
+      const line = idx+1; const get = k=>col[k]==null ? undefined : String(r[col[k]]==null?'':r[col[k]]).trim();
+      const name = get('name'); if(!name){ errors.push(pre+line+': sin nombre'); continue; }
+      const kindRaw = col.kind!=null ? normK(get('kind')) : '';
+      const priceTxt = get('price')||''; const price = impNum(priceTxt);
+      if(price<=0 && !(priceTxt==='0' || kindRaw.startsWith('serv'))){ errors.push(pre+line+' ('+name+'): precio inválido'); continue; }
+      const key = normK(name); if(seen.has(key)){ errors.push(pre+line+' ('+name+'): repetido'); continue; } seen.add(key);
+      const existing = byName[key] || null; const f = {name, price}; count++;
+      if(col.stock!=null) f.stock = impNum(get('stock'));
+      if(col.unit!=null){ const u = get('unit'); f.unit = /^(u|un|unid|unidad|unidades|und)$/i.test(u) ? '' : u; }
+      if(col.min!=null) f.minQty = Math.max(1, numOf(get('min')));
+      if(col.desc!=null) f.description = get('desc');
+      if(col.cat!=null){ const cv = get('cat'); const c = normK(cv); const hit = CATEGORIES.find(x=>x.slug===c || normK(x.name)===c); if(hit){ f.category = hit.slug; f.categoryName = ''; } else if(cv){ const cs = catSlugFor(cv); f.category = cs.slug; f.categoryName = cs.name; } else f.category = 'otros'; }
+      if(col.tiers!=null) f.tiers = String(get('tiers')||'').split(/[|]/).map(s=>s.split(':')).map(a=>({min:numOf(a[0]), price:numOf(a[1])})).filter(t=>t.min>1 && t.price>0).sort((a,b)=>a.min-b.min);
+      if(col.status!=null){ const s = normK(get('status')); f.status = s.startsWith('paus') ? 'pausado' : (s.startsWith('ago') ? 'agotado' : 'activo'); }
+      if(col.old!=null){ const n = impNum(get('old')); f.oldPrice = n>0 ? n : null; }
+      if(col.kind!=null) f.kind = kindRaw.startsWith('serv') ? 'servicio' : 'producto';
+      if(col.variants!=null) f.variants = String(get('variants')||'').split('|').map(s=>s.trim()).filter(Boolean).map(s=>{ const i = s.lastIndexOf(':'); const nm = (i>0 ? s.slice(0,i) : s).trim(); const dl = i>0 ? Number(String(s.slice(i+1)).replace(/\./g,'').replace(',','.')) : 0; const old = existing && (existing.variants||[]).find(v=>v.name===nm); return {...(old||{maxFlavors:0}), name:nm, priceDelta: isFinite(dl)?dl:0}; }).filter(v=>v.name);
+      if(col.from!=null) f.availableFrom = impDate(get('from'));
+      if(col.low!=null){ const n = impNum(get('low')); f.lowAt = n>0 ? n : ''; }
+      if(col.wa!=null) f.waPhone = get('wa');
+      let urls = [];
+      imgCols.forEach(ci=>{ String(r[ci]==null?'':r[ci]).split(/[\s,;|]+/).filter(Boolean).forEach(u=>{ if(SAFE_URL.test(u) && /^https?:/i.test(u)) urls.push(u); else warns.push(pre+line+' ('+name+'): "'+u.slice(0,40)+'" no es un link válido de imagen (tiene que empezar con https://)'); }); });
+      const pics = (picsByRow[idx]||[]).slice().sort((a,b)=>a.col-b.col);
+      for(const pc of pics){ const du = await picToDataUrl(pc, 600); if(du) urls.push(du); else warns.push(pre+line+' ('+name+'): una foto pegada no se pudo leer'); }
+      urls = urls.filter((u,i)=>urls.indexOf(u)===i);
+      if(urls.length>maxImg){ warns.push(pre+line+' ('+name+'): tu plan permite '+maxImg+' fotos por producto, se usan las primeras '+maxImg); urls = urls.slice(0,maxImg); }
+      if(urls.length){ const cur = existing ? (existing.images||[]).filter(x=>x && x!==PLACEHOLDER_IMG) : []; if(JSON.stringify(cur)!==JSON.stringify(urls)){ f.images = urls; f.__newImgs = true; nPhotos += urls.length; } }
+      list.push({f, existing});
+    }
+    usedSheets.push(sh.name+' ('+count+')');
   }
+  if(!usedSheets.length){ out.innerHTML = '<p class="hint" style="color:var(--coral);">No encontré una hoja con las columnas <b>Nombre</b> y <b>Precio</b> (o "Precio de venta"). Hojas del archivo: '+escapeHtml(ignoredSheets.join(', ')||'ninguna')+'.</p>'; IMPORT = null; return; }
   const nNew = list.filter(x=>!x.existing).length, nUpd = list.length - nNew;
   const room = productsAllowed() - Object.keys(PRODUCTS).length;
   const over = nNew > room;
-  if(IMP_XL && IMP_XL.cellImgs && !IMP_XL.pics.length) warns.push('Este Excel tiene imágenes DENTRO de las celdas y esas no se pueden leer. Usá Insertar → Imágenes → "Colocar sobre las celdas", o poné links en las columnas Imagen.');
+  if(IMP_XL && IMP_XL.cellImgs && !sheets.some(s=>(s.pics||[]).length)) warns.push('Este Excel tiene imágenes DENTRO de las celdas y esas no se pueden leer. Usá Insertar → Imágenes → "Colocar sobre las celdas", o poné links en las columnas Imagen.');
   IMPORT = (over || !list.length) ? null : list;
   out.innerHTML = `<div class="form-card" style="margin-top:12px;"><b>${nNew}</b> producto${nNew===1?'':'s'} nuevo${nNew===1?'':'s'} · <b>${nUpd}</b> a actualizar · <b>${nPhotos}</b> foto${nPhotos===1?'':'s'} para cargar
+    <p class="hint" style="margin:8px 0 0;">📄 Hojas usadas: ${escapeHtml(usedSheets.join(', '))}${ignoredSheets.length ? '<br>Ignoradas: '+escapeHtml(ignoredSheets.join(', ')) : ''}</p>
+    ${usedCols.length ? `<p class="hint" style="margin:4px 0 0;">✅ Datos que se cargan: ${escapeHtml(usedCols.join(', '))}</p>` : ''}
+    ${ignoredCols.length ? `<p class="hint" style="margin:4px 0 0;">🚫 No se cargan: ${escapeHtml(ignoredCols.join(', '))}</p>` : ''}
     ${errors.length ? `<p class="hint" style="color:var(--coral);">⚠️ ${errors.length} fila(s) con problemas, se saltean:<br>${errors.slice(0,8).map(escapeHtml).join('<br>')}${errors.length>8?'<br>…':''}</p>` : ''}
     ${warns.length ? `<p class="hint" style="color:#8a5a00;">ℹ️ Avisos:<br>${warns.slice(0,6).map(escapeHtml).join('<br>')}${warns.length>6?'<br>…':''}</p>` : ''}
     ${over ? `<p class="hint" style="color:var(--coral); font-weight:700;">Tu plan permite ${productsAllowed()} productos y tenés ${Object.keys(PRODUCTS).length}: no entran ${nNew-room} más. <a href="#/admin/plan">Ver planes</a></p>` : ''}
@@ -4332,7 +4358,7 @@ function viewAdminImportar(){
     </div>
     <div class="form-card" style="margin-top:12px;">
       <h3 style="margin:0 0 6px;">📥 Restaurar o cargar productos</h3>
-      <p class="hint">Elegí un backup o una planilla tuya (.xlsx). Si el nombre ya existe, se <b>actualiza</b>; si no, se <b>crea</b>. Solo <b>Nombre</b> y <b>Precio</b> son obligatorios.</p>
+      <p class="hint">Elegí un backup, una planilla tuya o el Excel de otra app de inventario (.xlsx): se buscan los productos en <b>todas las hojas</b> y solo se cargan los datos del catálogo (nombre, precio de venta, stock, categoría, fotos…); precios de compra, proveedores y códigos se ignoran. Si el nombre ya existe, se <b>actualiza</b>; si no, se <b>crea</b>. Solo <b>Nombre</b> y <b>Precio</b> son obligatorios.</p>
       <p class="hint"><b>Fotos:</b> poné un link (https://…) en cada columna <b>Imagen 1, Imagen 2…</b> (la primera es la principal), o pegá las fotos sobre la fila del producto en Excel. Si la fila trae fotos, reemplazan a las anteriores; si no, se conservan.</p>
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin:10px 0;">
         <button type="button" class="btn btn-outline btn-sm" onclick="xlTemplate()">⬇️ Plantilla Excel de ejemplo</button>
@@ -4842,7 +4868,7 @@ function trackLoadOnce(){
    - Sin ese parámetro se muestra la página de la plataforma (crear tienda,
      mis tiendas y el panel del administrador general).
    ========================================================================= */
-const APP_VERSION = 'v41'; const APP_VERSION_FULL = 'v41 · 12/12/2026 22:34';
+const APP_VERSION = 'v42'; const APP_VERSION_FULL = 'v42 · 13/12/2026 15:05';
 function appVerHtml(){ return `<div style="opacity:.55; font-size:11px; margin-top:4px;">Versión ${APP_VERSION_FULL}</div>`; }
 const FEATURE_DEFS = [
   ['banner','📢 Banner de publicidad'],['welcome','👋 Pantalla de bienvenida'],
