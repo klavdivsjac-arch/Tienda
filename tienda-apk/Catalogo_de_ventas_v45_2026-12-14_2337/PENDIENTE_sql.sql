@@ -1,0 +1,1 @@
+-- La v42 no necesita SQL nuevo.
