@@ -1,0 +1,23 @@
+name: Descomprimir ZIP
+on:
+  workflow_dispatch:
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descomprimir
+        run: |
+          ls -la
+          ZIP=$(ls *.zip | head -n 1)
+          echo "ZIP: $ZIP"
+          mkdir -p tienda-apk
+          unzip -o "$ZIP" -d tienda-apk || true
+          ls -la tienda-apk/
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git add -A
+          git commit -m "Descomprimir ZIP Tienda" || echo "sin cambios"
+          git push
