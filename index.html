@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script>
+if (location.pathname.includes("%20en") || location.pathname.includes(" en")) {
+  var code = new URLSearchParams(location.search).get("code");
+  location.replace("/Tienda/" + (code ? "?code=" + code : ""));
+} else if (location.search.includes("code=")) {
+  location.replace("plataforma.html" + location.search);
+} else {
+  location.replace("plataforma.html");
+}
+</script>
+</head>
+<body>Abriendo...</body>
+</html>
