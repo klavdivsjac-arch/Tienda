@@ -8,26 +8,23 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Java 17
+      - name: Java 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
       - name: Node 20
         uses: actions/setup-node@v4
         with:
           node-version: '20'
       - name: Preparar Tienda
         run: |
-          echo "VERSION 1 - TIENDA"
+          echo "VERSION 2 - TIENDA"
           ls -la
           ls -la tienda-apk/ || echo "sin carpeta tienda-apk"
           mkdir -p tienda-apk/www
-          # Si hay index.html en raiz, usarlo
           if [ -f index.html ]; then cp index.html tienda-apk/www/index.html; fi
-          # Si el zip trajo index.html dentro, usarlo
           if [ -f tienda-apk/index.html ]; then cp tienda-apk/index.html tienda-apk/www/index.html; fi
-          # Si hay mas archivos en tienda-apk, copiarlos a www
           cp -r tienda-apk/*.html tienda-apk/*.js tienda-apk/*.css tienda-apk/www/ 2>/dev/null || true
           if [ ! -f tienda-apk/www/index.html ]; then echo "<h1>Tienda</h1>" > tienda-apk/www/index.html; fi
           cd tienda-apk
