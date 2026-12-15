@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>Catalogo_de_ventas_v45_2026-12-14_2337</title>
+<title>Catalogo_de_ventas_v46_2026-12-15_0223</title>
 <link rel="manifest" id="pwa-manifest">
 <meta name="theme-color" content="#F5F6F8">
 <meta name="description" content="Mirá los productos y pedí por WhatsApp.">
@@ -457,6 +457,7 @@ table.admin-table th{text-transform:none; letter-spacing:0; font-size:12px; font
 (function(){
   var ua = navigator.userAgent||'';
   var ios = /iPhone|iPad|iPod/i.test(ua);
+  try{ var rf = new URLSearchParams(location.search).get('ref'); if(rf && /^[A-Za-z0-9]{4,12}$/.test(rf)) localStorage.setItem('mt_ref', JSON.stringify({c: rf.toUpperCase(), t: Date.now()})); }catch(e){}
   window.IN_APP = /FBAN|FBAV|Instagram|Messenger|TikTok|Snapchat|Line\/|MicroMessenger|WhatsApp|GSA\/|; wv\)/i.test(ua) || (ios && !/Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua));
   window.cleanLink = function(){ var u = new URL(location.href); u.searchParams.delete('h'); return u.origin+u.pathname+(u.search||'')+location.hash; };
   window.copyLinkIA = function(btn){
@@ -1225,6 +1226,124 @@ function xlTemplate(){
   const ex = [['Remera algodón',45000,60000,20,'Unidad',1,'Ropa','Remera 100% algodón','5:40000|10:35000','activo','producto','S:0|M:0|XL:5000','','','', 'https://ejemplo.com/foto1.jpg','https://ejemplo.com/foto2.jpg','https://ejemplo.com/foto3.jpg','',''],
               ['Helado 1 litro',30000,'',50,'Pote',1,'Helados','Sabores varios','','activo','producto','','','','','https://ejemplo.com/helado.jpg','','','','']];
   downloadBlob('plantilla_productos.xlsx', xlsxBuild([{name:'Productos', rows:[head].concat(ex), header:true, widths:[30,12,14,9,16,13,20,40,20,10,10,26,16,14,18,34,34,34,34,34]}, {name:'Leeme', rows:xlReadme(), widths:[110], wrap:true}]));
+}
+
+/* ===================== v46: programa de invitaciones ===================== */
+const REF_DEF = {enabled:true, max_default:12, mode:'percent', value:20, months:3, cap_pct:100};
+function refCfg(){ return Object.assign({}, REF_DEF, PLATFORM.referrals||{}); }
+function getRefCode(){ try{ const o = JSON.parse(localStorage.getItem('mt_ref')||'null'); if(o && o.c && Date.now()-o.t < 30*864e5) return o.c; }catch(e){} return ''; }
+function clearRefCode(){ try{ localStorage.removeItem('mt_ref'); }catch(e){} }
+let REF_LOOKUP = null;
+async function refLoadLookup(){
+  const c = getRefCode(); if(!c || !sb){ REF_LOOKUP = null; return; }
+  try{ const {data} = await sb.rpc('referral_lookup', {p_code:c}); REF_LOOKUP = data || null; }catch(e){ REF_LOOKUP = null; }
+}
+function refBannerHtml(){
+  if(!REF_LOOKUP || !REF_LOOKUP.name) return '';
+  return `<div class="form-card" style="max-width:520px; margin:0 auto 12px; text-align:center; background:#fff8e6; border:1px solid #f5d98a;"><b>🎁 Te invitó ${escapeHtml(REF_LOOKUP.name)}</b><div class="hint">Creá tu catálogo con esta invitación.</div></div>`;
+}
+function refRewardText(c){
+  c = c || refCfg();
+  const que = c.mode==='fixed' ? money(c.value) : (Number(c.value)+'%');
+  const base = c.mode==='fixed' ? 'de descuento en tu cuota mensual' : 'de descuento sobre tu cuota mensual';
+  const dur = Number(c.months)>0 ? `durante los primeros ${Number(c.months)} ${Number(c.months)===1?'mes':'meses'} de pagos de esa tienda` : 'mientras esa tienda siga pagando';
+  return `${que} ${base} por cada tienda invitada que esté pagando, ${dur}. Tope: ${Number(c.cap_pct)}% de tu cuota.`;
+}
+function refTermsText(){
+  const c = refCfg(); if(!c.enabled) return '';
+  return `\n\nPROGRAMA DE INVITACIONES\n• Cada tienda tiene un código de invitación personal. Podés invitar hasta ${Number(c.max_default)} tiendas nuevas (el límite puede ser distinto para algunas cuentas).\n• Una invitación solo cuenta si la tienda invitada es nueva, se crea usando tu código y pertenece a una cuenta distinta a la tuya.\n• Beneficio: ${refRewardText(c)} El descuento se calcula cada mes y solo cuenta si la tienda invitada tiene un pago de un plan pago vigente.\n• Si la tienda invitada deja de pagar o su plan vence, el descuento de ese período no se aplica. Los descuentos no se pagan en dinero, no se acumulan para meses futuros y no se transfieren.\n• Está prohibido crear tiendas falsas o con cuentas propias, o engañar para obtener descuentos. Si detectamos abuso podemos anular invitaciones y descuentos, y suspender la cuenta.\n• El descuento lo aplica el administrador al registrar tu pago. Podemos modificar o terminar el programa avisando con anticipación; los descuentos de períodos ya cobrados no se modifican.`;
+}
+const REF_STATE = {registrada:['⏳','Se registró, falta su primer pago'], pagando:['✅','Pagando: te descuenta'], plazo_terminado:['🏁','Terminó el período de descuento'], vencida:['⚠️','Su plan venció']};
+function viewAdminInvitar(){
+  if(!gateAdmin()) return '';
+  setTimeout(refLoadMine, 30);
+  return `${renderHeader()}<div class="container section">
+    <div class="section-head"><h2>🎁 Invitá y ganá descuento</h2></div>
+    <div id="ref-body"><p class="hint">Cargando...</p></div>
+    <button class="btn btn-outline btn-block" style="margin-top:14px;" onclick="navigate('#/admin')">← Volver al panel</button>
+  </div>${renderFooter()}`;
+}
+let REF_MINE = null;
+async function refLoadMine(){
+  const box = document.getElementById('ref-body'); if(!box) return;
+  try{
+    const {data, error} = await sb.rpc('referral_info', {p_store: STORE.id}); if(error) throw error;
+    REF_MINE = data; box.innerHTML = refMineHtml(data);
+  }catch(e){ console.error(e); box.innerHTML = '<p class="hint">No se pudo cargar. Probá de nuevo en un momento.</p>'; }
+}
+function refLink(code){ return platformUrl() + '?ref=' + code; }
+function refMineHtml(d){
+  if(!d) return '<p class="hint">No disponible.</p>';
+  if(!d.enabled) return '<div class="form-card"><p class="hint">El programa de invitaciones está pausado por ahora.</p></div>';
+  const link = refLink(d.code), left = Math.max(0, d.max - d.used);
+  const msg = `Hola! Armé mi catálogo online con ${PLATFORM.name||'Catálogo de ventas'}. Creá el tuyo gratis con mi invitación: ${link}`;
+  const items = (d.items||[]).map(i=>{ const m = REF_STATE[i.state]||['•',i.state]; return `<div class="cart-item" style="display:block;"><b>${escapeHtml(i.name)}</b><div class="hint">${m[0]} ${m[1]}</div></div>`; }).join('') || '<p class="hint">Todavía no invitaste a nadie.</p>';
+  const price = Number(d.price)||0;
+  return `<div class="form-card" style="text-align:center;">
+      <div class="hint">Tu código de invitación</div>
+      <div style="font-size:34px; font-weight:800; letter-spacing:4px; margin:4px 0;">${escapeHtml(d.code)}</div>
+      <div class="hint" style="word-break:break-all;">${escapeHtml(link)}</div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:10px;">
+        <button class="btn btn-mango btn-sm" onclick="copyText('${escapeHtml(link)}'); toast('Link copiado.')">📋 Copiar link</button>
+        <a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">💬 Compartir por WhatsApp</a>
+      </div>
+      <p class="hint" style="margin-top:10px;">Invitaciones usadas: <b>${d.used}</b> de <b>${d.max}</b>${left? ` · te quedan <b>${left}</b>` : ' · ya usaste todas'}</p>
+    </div>
+    <div class="form-card" style="margin-top:12px;">
+      <h3 style="margin-top:0;">Cómo funciona</h3>
+      <p class="hint" style="margin:0;">Cuando una tienda que invitaste paga un plan, ganás ${escapeHtml(refRewardText(d))}</p>
+    </div>
+    <div class="form-card" style="margin-top:12px;">
+      <h3 style="margin-top:0;">Tu descuento este mes</h3>
+      ${price>0 ? `<div>Tiendas invitadas pagando: <b>${d.active}</b></div>
+        <div>Descuento: <b>${money(d.discount)}</b></div>
+        <div>Tu cuota: <s>${money(price)}</s> → <b style="font-size:20px;">${money(d.to_pay)}</b></div>
+        <p class="hint">El descuento lo aplica el administrador cuando registra tu pago.</p>`
+      : `<p class="hint">Estás en un plan gratis. El descuento se aplica cuando pases a un plan de pago.</p>`}
+    </div>
+    <h3 style="margin:14px 0 6px;">Tus invitadas</h3>${items}
+    <p class="hint" style="margin-top:8px;"><a href="#/terminos">Ver condiciones del programa</a></p>`;
+}
+/* --- administrador general --- */
+async function supRefSettingsHtml(){
+  const c = refCfg();
+  return `<div class="form-card" style="margin-top:14px;"><h3 style="margin-top:0;">🎁 Programa de invitaciones</h3>
+    <label style="display:flex; gap:8px; align-items:center; margin-bottom:8px;"><input type="checkbox" id="rf-on" ${c.enabled?'checked':''}> Programa activo</label>
+    <div class="form-row"><label>Invitaciones por cuenta (general)</label><input class="field" id="rf-max" type="number" min="0" value="${Number(c.max_default)}"></div>
+    <div class="form-row"><label>Tipo de descuento por cada invitada que paga</label><select class="field" id="rf-mode"><option value="percent" ${c.mode==='percent'?'selected':''}>Porcentaje de la cuota (%)</option><option value="fixed" ${c.mode==='fixed'?'selected':''}>Monto fijo (₲)</option></select></div>
+    <div class="form-row"><label>Valor (% o ₲ según el tipo)</label><input class="field" id="rf-val" type="number" min="0" value="${Number(c.value)}"></div>
+    <div class="form-row"><label>Durante cuántos meses de pago de la invitada (0 = mientras siga pagando)</label><input class="field" id="rf-months" type="number" min="0" value="${Number(c.months)}"></div>
+    <div class="form-row"><label>Tope del descuento (% de la cuota; 100 = puede quedar gratis)</label><input class="field" id="rf-cap" type="number" min="0" max="100" value="${Number(c.cap_pct)}"></div>
+    <button class="btn btn-mango btn-block" onclick="supSaveRef(this)">Guardar programa</button>
+    <p class="hint">Esto también actualiza las condiciones que ven los clientes en Términos de uso.</p>
+    <h4 style="margin:14px 0 6px;">Quién invitó a quién</h4><div id="sup-refs"><p class="hint">Cargando...</p></div></div>`;
+}
+async function supSaveRef(btn){
+  btn.disabled = true;
+  try{
+    const v = {enabled: document.getElementById('rf-on').checked, max_default: Math.max(0, Math.round(Number(document.getElementById('rf-max').value)||0)), mode: document.getElementById('rf-mode').value==='fixed'?'fixed':'percent',
+      value: Math.max(0, Number(document.getElementById('rf-val').value)||0), months: Math.max(0, Math.round(Number(document.getElementById('rf-months').value)||0)), cap_pct: Math.min(100, Math.max(0, Number(document.getElementById('rf-cap').value)||0))};
+    if(v.mode==='percent' && v.value>100){ toast('El porcentaje no puede pasar de 100.'); return; }
+    const {error} = await sb.from('platform_settings').upsert({key:'referrals', value:v}, {onConflict:'key'});
+    if(error){ toast(error.message||'No se pudo guardar.'); return; }
+    PLATFORM.referrals = v; toast('Programa guardado.'); supLoadRefs();
+  }finally{ btn.disabled = false; }
+}
+async function supLoadRefs(){
+  const box = document.getElementById('sup-refs'); if(!box) return;
+  try{
+    const {data, error} = await sb.rpc('admin_referrals'); if(error) throw error;
+    box.innerHTML = (data||[]).map(r=>`<div class="cart-item" style="display:block;"><b>${escapeHtml(r.name)}</b> <span class="hint">· código ${escapeHtml(r.code)} · ${r.used}/${r.max}</span>
+      <div class="hint">Cuota ${money(r.price)} − descuento ${money(r.discount)} = <b>${money(r.to_pay)}</b></div>
+      ${(r.items||[]).map(i=>`<div class="hint">${(REF_STATE[i.state]||['•'])[0]} ${escapeHtml(i.name)} · ${escapeHtml((REF_STATE[i.state]||['',i.state])[1])}</div>`).join('')}</div>`).join('') || '<p class="hint">Todavía nadie invitó a otra tienda.</p>';
+  }catch(e){ box.innerHTML = '<p class="hint">No se pudo cargar.</p>'; }
+}
+async function supRef(id){
+  const s = supFind(id); const c = refCfg();
+  const v = prompt(`Invitaciones para "${s.name}" (código ${s.ref_code||'—'}).\nEscribí un número, o dejá vacío para usar el general (${c.max_default}).`, s.ref_max==null?'':String(s.ref_max));
+  if(v==null) return; const n = v.trim()==='' ? null : Math.max(0, Math.round(Number(v)));
+  if(n!==null && isNaN(n)){ toast('Número inválido.'); return; }
+  await supUpdateStore(id, {ref_max: n}, 'Cupo de invitaciones actualizado.');
 }
 
 async function loadAll(){
@@ -2840,6 +2959,7 @@ function viewAdmin(){
       <button class="act-tile" onclick="navigate('#/admin/bienvenida')"><span class="ic">🔗</span>Mis links y QR</button>
       <button class="act-tile" onclick="previewMode=true; navigate('#/');"><span class="ic">👁️</span>Ver como cliente</button>
       <button class="act-tile" onclick="navigate('#/admin/plan')"><span class="ic">💎</span>Mi plan</button>
+      <button class="act-tile" onclick="navigate('#/admin/invitar')"><span class="ic">🎁</span>Invitá y ganá</button>
       ${ROLE.platform ? `<button class="act-tile" onclick="location.href=platformUrl()+'#/super'"><span class="ic">🏢</span>Plataforma</button>` : ''}
       <button class="act-tile" onclick="logout()"><span class="ic">🚪</span>Salir</button>
     </div>
@@ -4993,7 +5113,7 @@ function trackLoadOnce(){
    - Sin ese parámetro se muestra la página de la plataforma (crear tienda,
      mis tiendas y el panel del administrador general).
    ========================================================================= */
-const APP_VERSION = 'v45'; const APP_VERSION_FULL = 'v45 · 14/12/2026 23:37';
+const APP_VERSION = 'v46'; const APP_VERSION_FULL = 'v46 · 15/12/2026 02:23';
 function appVerHtml(){ return `<div style="opacity:.55; font-size:11px; margin-top:4px;">Versión ${APP_VERSION_FULL}</div>`; }
 const FEATURE_DEFS = [
   ['banner','📢 Banner de publicidad'],['welcome','👋 Pantalla de bienvenida'],
@@ -5023,7 +5143,7 @@ function slugify(s){ return String(s||'').toLowerCase().normalize('NFD').replace
 async function loadPlatform(){
   try{
     const [a,b] = await Promise.all([ sb.from('platform_settings').select('key,value'), sb.from('plans').select('*').order('sort') ]);
-    (a.data||[]).forEach(r=>{ if(r.key==='brand') Object.assign(PLATFORM, r.value||{}); if(r.key==='terms'){ PLATFORM.terms = (r.value&&r.value.text)||''; PLATFORM.refunds = (r.value&&r.value.refunds)||''; } });
+    (a.data||[]).forEach(r=>{ if(r.key==='referrals') PLATFORM.referrals = r.value||{}; if(r.key==='brand') Object.assign(PLATFORM, r.value||{}); if(r.key==='terms'){ PLATFORM.terms = (r.value&&r.value.text)||''; PLATFORM.refunds = (r.value&&r.value.refunds)||''; } });
     const all = b.data || [];
     PUBLIC_PLANS = all.filter(p=>p.is_active && p.is_public);
     PLAN_FREE = all.find(p=>p.slug==='semilla') || null;
@@ -5133,7 +5253,7 @@ function planCardHtml(p, opts){
 }
 function viewPlatLanding(){
   return `${platHeader()}
-  <div class="container section">
+  <div class="container section">${refBannerHtml()}
     <div style="text-align:center; padding:26px 0 10px;">
       <h1 style="font-size:32px; line-height:1.15;">${escapeHtml(PLATFORM.tagline||'Creá tu catálogo online')}</h1>
       <p style="color:var(--ink-soft); max-width:520px; margin:10px auto 18px;">Subí tus productos, compartí tu link y recibí los pedidos por WhatsApp y en tu panel. Sin saber de computación, desde el celular.</p>
@@ -5161,7 +5281,7 @@ function viewCrear(){
       <h2 style="margin-top:0;">Crear mi catálogo</h2><p class="hint" style="margin-bottom:14px;">Primero entrá con tu cuenta de Google. Con esa cuenta vas a administrar tu tienda.</p>
       <button class="btn btn-primary btn-block" onclick="googleLogin('create')">${GOOGLE_G} Entrar con Google</button></div></div>${platFooter()}`;
   }
-  return `${platHeader()}<div class="container section"><div class="form-card" style="max-width:520px; margin:0 auto;">
+  return `${platHeader()}<div class="container section">${refBannerHtml()}<div class="form-card" style="max-width:520px; margin:0 auto;">
     <h2 style="margin-top:0;">🛍️ Crear mi catálogo</h2>
     <div class="form-row"><label>Nombre de tu negocio</label><input class="field" id="cr-name" maxlength="60" placeholder="Ej: Cami Helados" oninput="crNameInput(this.value)"></div>
     <div class="form-row"><label>Nombre de tu link</label>
@@ -5196,12 +5316,13 @@ async function createStore(btn){
   if(!document.getElementById('cr-terms').checked){ toast('Tenés que aceptar los términos.'); return; }
   btn.disabled = true;
   try{
-    const {error} = await sb.from('stores').insert({slug, name, owner_id: AUTH_USER.uid});
+    const {data: ins, error} = await sb.from('stores').insert({slug, name, owner_id: AUTH_USER.uid}).select('id').single();
     if(error){
       if(error.code==='23505') toast('Ese nombre de link ya está en uso.');
       else toast(error.message || 'No se pudo crear la tienda.');
       return;
     }
+    try{ const rc = getRefCode(); if(rc && ins && ins.id){ await sb.rpc('redeem_referral', {p_store: ins.id, p_code: rc}); } clearRefCode(); }catch(e){}
     location.href = storeUrl(slug) + '#/admin';
   }finally{ btn.disabled = false; }
 }
@@ -5243,7 +5364,7 @@ function defaultRefunds(){
 }
 function viewLegal(kind){
   const priv = `Política de privacidad.\n\nResponsable: ${legalOwnerText()}.\n\n1. Qué datos guardamos:\n• Si entrás con Google: tu nombre, correo y foto de perfil, para identificarte.\n• Si sos cliente de una tienda: nombre, teléfono, dirección o ubicación que cargues, y tus pedidos.\n• Si sos dueño de tienda: los datos de tu negocio, productos, pedidos y clientes.\n\n2. Para qué: para que la tienda funcione (tomar y entregar pedidos, contactarte por WhatsApp, dar soporte y moderar abusos). No vendemos tus datos ni mostramos publicidad.\n\n3. Quién los ve: el vendedor de la tienda donde comprás ve tus datos de cliente. El administrador de la plataforma puede ver datos de todas las tiendas solo para soporte y moderación.\n\n4. Servicios de terceros que usamos: Supabase (base de datos y archivos, servidores en Brasil), Google (inicio de sesión y tipografías: al abrir la página Google puede recibir tu dirección IP), jsDelivr y cdnjs (bibliotecas de código) y WhatsApp (los mensajes salen por su servicio y siguen sus reglas).\n\n5. En tu dispositivo: guardamos en tu navegador (almacenamiento local) tu sesión, tus datos de pedido y una copia del catálogo para que cargue más rápido. No usamos cookies de publicidad ni rastreo de terceros. Contamos visitas y clics a productos de forma anónima, sin identificarte.\n\n6. Tus derechos: podés ver y corregir tus datos desde tu cuenta, y borrarlos con el botón "Borrar mis datos" (en tu registro de cliente). Los pedidos ya hechos pueden conservarse para el registro contable de la tienda. Los dueños de tienda pueden pedir el cierre de su cuenta y la eliminación de su tienda escribiendo al contacto de arriba.\n\n7. Menores: el servicio es para mayores de 18 años.\n\n8. Seguridad: usamos conexiones cifradas y control de acceso por tienda, pero ningún sistema es 100% seguro. Si detectamos un incidente que te afecte, te avisaremos.\n\n9. Cambios: si cambiamos esta política, publicaremos la nueva versión en esta página.`;
-  const txt = kind==='privacidad' ? priv : kind==='reembolsos' ? (PLATFORM.refunds || defaultRefunds()) : (PLATFORM.terms || defaultTerms());
+  const txt = kind==='privacidad' ? priv : kind==='reembolsos' ? (PLATFORM.refunds || defaultRefunds()) : ((PLATFORM.terms || defaultTerms()) + refTermsText());
   const ttl = kind==='privacidad' ? 'Política de privacidad' : kind==='reembolsos' ? 'Política de reembolsos' : 'Términos de uso';
   return `${STORE ? renderHeader() : platHeader()}<div class="container section"><div class="form-card"><h2 style="margin-top:0;">${ttl}</h2>
     <div style="white-space:pre-wrap; line-height:1.55; font-size:14px;">${escapeHtml(txt)}</div>
@@ -5374,6 +5495,7 @@ function supRenderStoresList(){
         <button class="btn btn-outline btn-sm" onclick="supCourtesy('${s.id}')">🎀 Cortesía</button>
         <button class="btn btn-outline btn-sm" onclick="supOverrides('${s.id}')">🔧 Ajustes</button>
         <button class="btn btn-outline btn-sm" onclick="supMembers('${s.id}')">👥 Admins</button>
+        <button class="btn btn-outline btn-sm" onclick="supRef('${s.id}')">🎟️ Invitaciones</button>
         ${s.status!=='active' ? `<button class="btn btn-outline btn-sm" onclick="supStatus('${s.id}','active')">▶️ Activar</button>` : `<button class="btn btn-outline btn-sm" onclick="supStatus('${s.id}','paused')">⏸️ Pausar</button>`}
         ${s.status!=='banned' ? `<button class="btn btn-danger btn-sm" onclick="supStatus('${s.id}','banned')">⛔ Bloquear</button>` : ''}
       </div></div>`;
@@ -5396,7 +5518,10 @@ async function supPayment(id){
   const pickId = prompt('Plan a registrar (escribí el número):\n' + SUP.plans.map((p,i)=>`${i+1}. ${p.name} (${money(p.price_monthly)}/mes)`).join('\n'), String(Math.max(1, SUP.plans.findIndex(p=>p.id===planId)+1)));
   if(!pickId) return; const plan = SUP.plans[Number(pickId)-1]; if(!plan){ toast('Número inválido.'); return; }
   const months = Number(prompt('¿Cuántos meses paga?', '1')); if(!months || months<1) return;
-  const amount = Number(prompt('Monto cobrado (₲)', String(Math.round(Number(plan.price_monthly)*months*(months>=12 ? (1-Number(plan.annual_discount_pct||0)/100) : 1))))); if(isNaN(amount)) return;
+  let refDisc = 0; try{ const ri = await sb.rpc('referral_info', {p_store:id}); refDisc = Number(ri.data && ri.data.discount) || 0; }catch(e){}
+  const baseAmt = Math.round(Number(plan.price_monthly)*months*(months>=12 ? (1-Number(plan.annual_discount_pct||0)/100) : 1));
+  const sugg = Math.max(0, baseAmt - refDisc*months);
+  const amount = Number(prompt('Monto cobrado (₲)' + (refDisc ? `\nIncluye descuento por invitaciones: ${money(refDisc)} por mes (${money(refDisc*months)} en total).` : ''), String(sugg))); if(isNaN(amount)) return;
   const method = prompt('Forma de pago (transferencia, Tigo Money, efectivo…)', 'transferencia') || 'transferencia';
   const {data, error} = await sb.rpc('admin_register_payment', {p_store:id, p_plan:plan.id, p_amount:amount, p_months:months, p_method:method, p_note:''});
   if(error){ toast(error.message||'No se pudo registrar.'); return; }
@@ -5536,6 +5661,7 @@ function supRenderSettings(){
       <p class="hint">Conviene que un abogado revise los términos y la privacidad antes de cobrar a mucha gente.</p></div>
     <div class="form-row"><label>Política de reembolsos (si lo dejás vacío se usa un texto básico)</label><textarea class="field" id="ps-refunds" style="min-height:110px;">${escapeHtml(PLATFORM.refunds||'')}</textarea></div>
     <button class="btn btn-mango btn-block" onclick="supSaveSettings(this)">Guardar ajustes</button></div>`;
+  supRefSettingsHtml().then(x=>{ box.insertAdjacentHTML('beforeend', x); supLoadRefs(); });
 }
 async function supSaveSettings(btn){
   btn.disabled = true;
@@ -5610,6 +5736,7 @@ function render(){
   else if(parts[0]==='admin' && parts[1]==='vendedores'){ html = viewAdminVendedores(); }
   else if(parts[0]==='admin' && parts[1]==='cuentas'){ html = viewAdminCuentas(); }
   else if(parts[0]==='admin' && parts[1]==='plan'){ html = viewAdminPlan(); }
+  else if(parts[0]==='admin' && parts[1]==='invitar'){ html = viewAdminInvitar(); }
   else if(parts[0]==='terminos' || parts[0]==='privacidad' || parts[0]==='reembolsos'){ html = viewLegal(parts[0]); }
   else { html = viewCatalogo(query); }
 
@@ -5673,6 +5800,7 @@ async function boot(){
   if(window.AUTH_RET && (AUTH_RET.code || AUTH_RET.err)){ if(!(await authReturnCheck())) return; }
   if(await resumeAfterOAuth()) return;
   await loadPlatform();
+  await refLoadLookup();
   trackLoadOnce();
   const slug = getSlug();
   if(slug){ await loadStore(slug); if(STORE) await loadAll(); }

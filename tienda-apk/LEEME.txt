@@ -2,7 +2,7 @@ SUBIR A GITHUB (cuenta: klavdivsjac-arch)
 https://github.com/klavdivsjac-arch/Tienda/upload/main
 
 PASO 1 - Subir estos archivos sueltos (todos juntos, en la carpeta principal):
-  plataforma.html, sw.js, manifest.webmanifest, icon-192.png, icon-512.png, twa-manifest.json
+  plataforma.html (v46), sw.js, manifest.webmanifest, icon-192.png, icon-512.png, twa-manifest.json
   (NO subas index.html ni README.md: no los toques)
 
 PASO 2 - Crear a mano el archivo del APK:
