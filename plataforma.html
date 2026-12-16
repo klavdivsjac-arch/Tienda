@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>Catalogo_de_ventas_v46_2026-12-15_0223</title>
+<title>Catalogo_de_ventas_v49_2026-12-16_1023</title>
 <link rel="manifest" id="pwa-manifest">
 <meta name="theme-color" content="#F5F6F8">
 <meta name="description" content="Mirá los productos y pedí por WhatsApp.">
@@ -263,6 +263,11 @@ table.admin-table th{background:var(--paper-2); font-size:11.5px; text-transform
 .wa-float{position:fixed; bottom:calc(82px + env(safe-area-inset-bottom)); left:16px; width:58px; height:58px; border-radius:50%; background:var(--whatsapp); color:#fff; display:flex; align-items:center; justify-content:center; font-size:28px; box-shadow:var(--shadow-lift); z-index:60;}
 .preview-exit{position:fixed; top:14px; right:14px; z-index:70; background:var(--ink); color:#fff; border:none; border-radius:999px; padding:9px 14px; font-size:12.5px; font-weight:700; box-shadow:var(--shadow-lift); cursor:pointer; display:flex; align-items:center; gap:6px;}
 /* ---- banner publicitario ---- */
+.bn.sq{aspect-ratio:1/1; border-radius:26px; margin:0; box-shadow:0 4px 14px rgba(0,0,0,.12);}
+.sq-wrap{grid-column:1/-1; display:flex; justify-content:center; margin:2px 0;}
+.sq-wrap .bn.sq{width:100%; max-width:420px;}
+.sq-wrap.half{grid-column:auto; display:block; margin:0;}
+.sq-wrap.half .bn.sq{max-width:none;}
 .bn{position:relative; width:100%; aspect-ratio:16/7; overflow:hidden; border-radius:16px; background:#eee; perspective:900px; touch-action:pan-y; margin:4px 0 14px;}
 .bn-slide{position:absolute; inset:0; z-index:0; cursor:pointer; transition-duration:.8s; transition-property:opacity,transform,clip-path,filter; backface-visibility:hidden;}
 .bn-slide img{width:100%; height:100%; object-fit:cover; display:block; pointer-events:none; -webkit-user-drag:none;}
@@ -431,6 +436,8 @@ table.admin-table th{text-transform:none; letter-spacing:0; font-size:12px; font
 .catbox{position:relative;}
 .cat-list{position:absolute; left:0; right:0; top:calc(100% + 4px); z-index:60; background:#fff; border:1px solid var(--line,#e3e6ec); border-radius:14px; box-shadow:0 10px 28px rgba(18,22,28,.16); max-height:260px; overflow:auto; padding:6px;}
 .cat-list[hidden]{display:none;}
+.cat-list{max-height:280px; overflow-y:auto;}
+.cat-hint{padding:10px 14px; font-size:12.5px; color:#667085; border-top:1px solid #eef0f4;}
 .cat-opt{padding:11px 12px; border-radius:10px; cursor:pointer; font-size:15px;}
 .cat-opt:hover,.cat-opt:active{background:#eef2ff;}
 .cat-new{color:#1d4ed8; font-weight:600;}
@@ -473,16 +480,6 @@ table.admin-table th{text-transform:none; letter-spacing:0; font-size:12px; font
   };
   // el link que abrió Chrome vuelve a la pantalla original (#/registro, etc.)
   try{ var p = new URLSearchParams(location.search); var hv = p.get('h'); if(hv && hv.charAt(0)==='#'){ p.delete('h'); var q = p.toString(); history.replaceState(null,'',location.pathname+(q?'?'+q:'')+hv); } }catch(e){}
-  window.inAppCard = function(){
-    var android = /Android/i.test(ua);
-    return '<div style="max-width:440px;margin:30px auto;padding:22px;font-family:system-ui,sans-serif;text-align:center;">'
-      +'<div style="font-size:44px;">🌐</div><h2 style="margin:8px 0;">Abrilo en Chrome o Safari</h2>'
-      +'<p style="color:#555;font-size:15px;line-height:1.5;">Estás viendo esto dentro de otra app (WhatsApp, Instagram o Facebook). Ahí <b>Google no deja iniciar sesión</b> y el sitio puede trabarse.</p>'
-      +(android?'<button onclick="openChromeIA()" style="display:block;width:100%;margin:10px 0;padding:14px;border:0;border-radius:12px;background:#2553f5;color:#fff;font-size:16px;font-weight:700;">Abrir en Chrome</button>':'')
-      +'<button onclick="copyLinkIA(this)" style="display:block;width:100%;margin:10px 0;padding:14px;border:0;border-radius:12px;background:#F5A02A;color:#12161c;font-size:16px;font-weight:700;">📋 Copiar link</button>'
-      +'<p style="color:#777;font-size:13px;line-height:1.5;">'+(android?'También: tocá los 3 puntitos de arriba y elegí "Abrir en Chrome".':'En iPhone: tocá el ícono de la brújula (o los 3 puntitos) y elegí "Abrir en Safari".')+'</p>'
-      +'<button onclick="try{sessionStorage.setItem(\'mt_inapp_ok\',\'1\')}catch(e){}; location.reload();" style="margin-top:6px;padding:10px 14px;border:0;background:none;color:#666;text-decoration:underline;font-size:13px;">Continuar de todas formas</button></div>';
-  };
   // si tarda demasiado, mostrar ayuda en vez de quedarse "tildado"
   setTimeout(function(){
     var a = document.getElementById('app'); if(!a) return;
@@ -606,16 +603,16 @@ const I18N_GN = {
   'Aplicar':'Emoañete',
   'Tus datos para el pedido':'Nde marandu pedido rehegua'
 };
-function t(text){ return (LANG==='gn' && I18N_GN[text]) ? I18N_GN[text] : text; }
+function t(text){ return (LANG!=='es' && typeof trStr==='function') ? trStr(text) : text; }
 function setLang(l){
   LANG = l;
-  try{ localStorage.setItem('mt_lang', l); }catch(e){}
+  try{ localStorage.setItem(storeLangKey(), l); }catch(e){}
   render();
 }
 function waLink(phone,text){ const clean=String(phone||'').replace(/[^\d]/g,''); return `https://wa.me/${clean}?text=${encodeURIComponent(text)}`; }
 function toast(msg){
   const root=document.getElementById('toast-root');
-  root.innerHTML=`<div class="toast">${escapeHtml(msg)}</div>`;
+  root.innerHTML=`<div class="toast">${escapeHtml(typeof trStr==='function' ? trStr(msg) : msg)}</div>`;
   clearTimeout(window.__t); window.__t=setTimeout(()=>{root.innerHTML='';},2600);
 }
 function copyText(text){
@@ -1029,15 +1026,16 @@ function catBoxHtml(editing){
     <input class="field" id="cat-text" type="text" autocomplete="off" placeholder="Escribí para buscar (ej: Helados, Ropa…)" value="${escapeHtml(txt)}" aria-label="Categoría">
     <input type="hidden" name="category" value="${escapeHtml(editing?.category||'otros')}"><input type="hidden" name="categoryName" value="${escapeHtml(editing?.categoryName||'')}">
     <div id="cat-list" class="cat-list" hidden></div></div>
-    <p class="hint">Escribí y elegí una opción. Si no existe, se crea con lo que escribas.</p></div>`;
+    <p class="hint">Tocá el recuadro para ver todas las categorías. Para agregar una nueva, escribí su nombre y tocá <b>➕ Crear categoría</b>.</p></div>`;
 }
 function catShow(){
   const inp = document.getElementById('cat-text'), list = document.getElementById('cat-list'); if(!inp||!list) return;
   const q = catNorm(inp.value), all = CATEGORIES.concat(Object.values(customCats()));
-  let m = all.filter(c=>c.slug!=='otros' || !q).filter(c=>!q || catNorm(c.name).includes(q)).sort((a,b)=>{ const as = catNorm(a.name).startsWith(q)?0:1, bs = catNorm(b.name).startsWith(q)?0:1; return as-bs; }).slice(0,8);
+  let m = all.filter(c=>c.slug!=='otros' || !q).filter(c=>!q || catNorm(c.name).includes(q)).sort((a,b)=>{ const as = catNorm(a.name).startsWith(q)?0:1, bs = catNorm(b.name).startsWith(q)?0:1; return as-bs; });
   const exact = q && all.some(c=>catNorm(c.name)===q);
   let h = m.map(c=>`<div class="cat-opt" role="option" data-slug="${escapeHtml(c.slug)}">${c.icon} ${escapeHtml(c.name)}</div>`).join('');
   if(q && !exact) h += `<div class="cat-opt cat-new" role="option" data-new="1">➕ Crear categoría «${escapeHtml(inp.value.trim())}»</div>`;
+  else if(!q) h += `<div class="cat-hint">➕ ¿No está tu categoría? Escribila arriba y tocá «Crear categoría».</div>`;
   list.innerHTML = h; list.hidden = !h;
 }
 function catApply(text){
@@ -1346,6 +1344,103 @@ async function supRef(id){
   await supUpdateStore(id, {ref_max: n}, 'Cupo de invitaciones actualizado.');
 }
 
+/* ===================== v47: idiomas por tienda ===================== */
+const LANGS = {es:'Español', pt:'Português', en:'English', gn:'Avañe’ẽ (Guaraní, borrador)'};
+// [español, portugués, inglés]  (el guaraní queda en I18N_GN: primer borrador, hay que revisarlo con alguien que lo hable)
+const I18N_ROWS = [
+['Inicio','Início','Home'],['Carrito','Carrinho','Cart'],['Mi cuenta','Minha conta','My account'],['Ingresar','Entrar','Sign in'],
+['Buscar','Buscar','Search'],['Buscar en el catálogo...','Buscar no catálogo...','Search the catalog...'],['Todos','Todos','All'],
+['Ver producto','Ver produto','View product'],['Agregar al carrito','Adicionar ao carrinho','Add to cart'],['Reservar (preventa)','Reservar (pré-venda)','Reserve (pre-order)'],
+['Cantidad:','Quantidade:','Quantity:'],['Preguntar por WhatsApp','Perguntar pelo WhatsApp','Ask on WhatsApp'],['Consultar por WhatsApp','Consultar pelo WhatsApp','Ask on WhatsApp'],
+['Quiero este servicio','Quero este serviço','I want this service'],['Disponible','Disponível','Available'],['Sin stock','Sem estoque','Out of stock'],
+['Sin stock por el momento.','Sem estoque no momento.','Out of stock for now.'],['Próximamente','Em breve','Coming soon'],['Preventa','Pré-venda','Pre-order'],
+['Avisame cuando haya','Avise-me quando chegar','Notify me when available'],['Te vamos a avisar cuando haya.','Vamos avisar você quando chegar.','We will notify you when it is available.'],
+['Compartir','Compartilhar','Share'],['Denunciar','Denunciar','Report'],['Consultar','Consultar','Ask'],['Ubicación','Localização','Location'],
+['Abierto','Aberto','Open'],['Abierto ahora','Aberto agora','Open now'],['Cerrado','Fechado','Closed'],['Cerrado ahora','Fechado agora','Closed now'],
+['Quitar','Remover','Remove'],['Tu carrito','Seu carrinho','Your cart'],['Subtotal','Subtotal','Subtotal'],['Total','Total','Total'],
+['¿Cupón de descuento?','Cupom de desconto?','Discount coupon?'],['Aplicar','Aplicar','Apply'],['Zona de entrega','Zona de entrega','Delivery zone'],
+['Retiro en el local / a coordinar','Retirada no local / a combinar','Pick up at the store / to arrange'],['Tus datos para el pedido','Seus dados para o pedido','Your details for the order'],
+['Tu nombre','Seu nome','Your name'],['Tu WhatsApp','Seu WhatsApp','Your WhatsApp'],['¿Cuándo lo querés? (opcional)','Quando você quer? (opcional)','When do you want it? (optional)'],
+['Notas (opcional)','Observações (opcional)','Notes (optional)'],['Ej: dirección, referencias, etc.','Ex: endereço, referências, etc.','E.g. address, landmarks, etc.'],
+['Confirmar pedido','Confirmar pedido','Confirm order'],['Enviando...','Enviando...','Sending...'],
+['Tu carrito está vacío. Agregá productos desde el catálogo.','Seu carrinho está vazio. Adicione produtos do catálogo.','Your cart is empty. Add products from the catalog.'],
+['Continuar con Google','Continuar com o Google','Continue with Google'],['Entrá con Google','Entre com o Google','Sign in with Google'],
+['Entrá con Google y tus datos se completan solos en cada pedido, desde cualquier celular. Si es tu primera vez, te pedimos unos datos una sola vez.','Entre com o Google e seus dados são preenchidos sozinhos em cada pedido, de qualquer celular. Se for a primeira vez, pedimos alguns dados uma única vez.','Sign in with Google and your details are filled in automatically on every order, from any phone. If it is your first time, we ask for a few details just once.'],
+['También podés pedir sin registrarte.','Você também pode pedir sem se cadastrar.','You can also order without signing up.'],['¿Pedís seguido?','Pede com frequência?','Order often?'],['y se completa solo.','e é preenchido sozinho.','and it fills in by itself.'],
+['Cerrar sesión','Sair da conta','Sign out'],['Salir','Sair','Sign out'],['Conectado con Google:','Conectado com o Google:','Connected with Google:'],
+['Nombre y apellido','Nome e sobrenome','Full name'],['Número de teléfono (WhatsApp)','Número de telefone (WhatsApp)','Phone number (WhatsApp)'],['Fecha de nacimiento','Data de nascimento','Date of birth'],
+['Usar mi ubicación actual','Usar minha localização atual','Use my current location'],['Ver en el mapa','Ver no mapa','View on map'],['Borrar mis datos','Apagar meus dados','Delete my data'],
+['Lo hacés una sola vez y tus próximos pedidos se completan solos.','Você faz isso uma só vez e seus próximos pedidos são preenchidos sozinhos.','You do this once and your next orders fill in automatically.'],
+['Podés corregir tus datos cuando quieras.','Você pode corrigir seus dados quando quiser.','You can correct your details any time.'],
+['Para confirmar tu pedido, entrá con Google','Para confirmar seu pedido, entre com o Google','To confirm your order, sign in with Google'],
+['Dirección o referencia (ej: calle, barrio, cerca de...)','Endereço ou referência (ex: rua, bairro, perto de...)','Address or landmark (e.g. street, neighborhood, near...)'],
+['¡Pedido enviado!','Pedido enviado!','Order sent!'],['Tu pedido','Seu pedido','Your order'],
+['Consultar por este pedido (opcional)','Consultar sobre este pedido (opcional)','Ask about this order (optional)'],
+['Guardá este link para volver a ver el estado de tu pedido.','Guarde este link para ver o status do seu pedido novamente.','Save this link to check your order status again.'],
+['nuevo','novo','new'],['revisado','revisado','reviewed'],['confirmado','confirmado','confirmed'],['completado','concluído','completed'],['cancelado','cancelado','cancelled'],
+['Términos','Termos','Terms'],['Privacidad','Privacidade','Privacy'],['Reembolsos','Reembolsos','Refunds'],['Instalar app','Instalar app','Install app'],['Mis pedidos','Meus pedidos','My orders'],['Todavía no hiciste pedidos.','Você ainda não fez pedidos.','You have no orders yet.'],['Buscando tus pedidos...','Buscando seus pedidos...','Looking for your orders...'],['Tocá para ver el detalle','Toque para ver o detalhe','Tap to see details'],['Ver todos mis pedidos','Ver todos os meus pedidos','See all my orders'],['Hecho con','Feito com','Made with'],
+['Agregado al carrito.','Adicionado ao carrinho.','Added to cart.'],['Este producto no está disponible ahora.','Este produto não está disponível agora.','This product is not available right now.'],
+['Este producto se consulta por WhatsApp.','Este produto é consultado pelo WhatsApp.','Ask about this product on WhatsApp.'],['No se pudo enviar el pedido. Probá de nuevo.','Não foi possível enviar o pedido. Tente novamente.','The order could not be sent. Please try again.'],
+['Para pedir tenés que entrar con Google.','Para pedir você precisa entrar com o Google.','To order you need to sign in with Google.'],['Poné tu WhatsApp.','Informe seu WhatsApp.','Enter your WhatsApp.'],['Poné tu nombre.','Informe seu nome.','Enter your name.'],
+['Tu carrito está vacío.','Seu carrinho está vazio.','Your cart is empty.'],['Todavía no está disponible.','Ainda não está disponível.','Not available yet.'],['¡Copiado!','Copiado!','Copied!'],
+['Buscando tu pedido...','Buscando seu pedido...','Looking for your order...'],['Este producto no existe o fue eliminado.','Este produto não existe ou foi removido.','This product does not exist or was removed.'],['No encontramos ese pedido.','Não encontramos esse pedido.','We could not find that order.'],
+['Elegí tus sabores','Escolha seus sabores','Choose your flavors'],['Elegí los sabores de cada pote','Escolha os sabores de cada pote','Choose the flavors of each tub'],['Servicio','Serviço','Service'],['Términos de uso','Termos de uso','Terms of use'],
+// categorías
+['Ropa','Roupas','Clothing'],['Calzados','Calçados','Footwear'],['Tecnología','Tecnologia','Technology'],['Alimentos','Alimentos','Food'],['Belleza','Beleza','Beauty'],['Hogar','Casa','Home'],['Vehículos','Veículos','Vehicles'],['Servicios','Serviços','Services'],
+['Helados','Sorvetes','Ice cream'],['Bebidas','Bebidas','Drinks'],['Panadería y pastelería','Padaria e confeitaria','Bakery and pastry'],['Gastronomía y comidas','Gastronomia e refeições','Food and meals'],['Almacén y supermercado','Mercearia e supermercado','Grocery and supermarket'],
+['Celulares y accesorios','Celulares e acessórios','Phones and accessories'],['Computación','Informática','Computers'],['Electrodomésticos','Eletrodomésticos','Appliances'],['Muebles','Móveis','Furniture'],['Decoración','Decoração','Decor'],['Jardín y plantas','Jardim e plantas','Garden and plants'],
+['Ferretería y herramientas','Ferragens e ferramentas','Hardware and tools'],['Construcción','Construção','Construction'],['Repuestos y autopartes','Peças e autopeças','Spare and auto parts'],['Motos','Motos','Motorcycles'],['Inmuebles','Imóveis','Real estate'],['Mascotas','Pets','Pets'],['Juguetes','Brinquedos','Toys'],
+['Bebés y niños','Bebês e crianças','Babies and kids'],['Deportes y fitness','Esportes e fitness','Sports and fitness'],['Libros','Livros','Books'],['Papelería y oficina','Papelaria e escritório','Stationery and office'],['Salud y farmacia','Saúde e farmácia','Health and pharmacy'],
+['Perfumería y cuidado personal','Perfumaria e cuidado pessoal','Perfumes and personal care'],['Joyas y accesorios','Joias e acessórios','Jewelry and accessories'],['Carteras y bolsos','Carteiras e bolsas','Wallets and bags'],['Ropa interior y lencería','Roupa íntima e lingerie','Underwear and lingerie'],
+['Regalos','Presentes','Gifts'],['Fiestas y eventos','Festas e eventos','Parties and events'],['Arte y manualidades','Arte e artesanato','Art and crafts'],['Música e instrumentos','Música e instrumentos','Music and instruments'],['Fotografía y video','Fotografia e vídeo','Photography and video'],
+['Limpieza','Limpeza','Cleaning'],['Agro y campo','Agro e campo','Farming'],['Educación y cursos','Educação e cursos','Education and courses'],['Turismo y viajes','Turismo e viagens','Tourism and travel'],['Servicio técnico','Assistência técnica','Technical service'],['Otros','Outros','Other']
+];
+// frases con datos variables: [expresión, portugués, inglés]  ($1, $2 = lo capturado)
+const I18N_PAT = [
+[/^¡Últimas (\d+) unidades!$/, 'Últimas $1 unidades!', 'Last $1 units!'],[/^¡Últimas (\d+)!$/, 'Últimas $1!', 'Last $1!'],
+[/^Desde (.+)$/, 'A partir de $1', 'From $1'],[/^(.+) c\/u$/, '$1 cada', '$1 each'],[/^(.+) c\/u · (.+)$/, '$1 cada · $2', '$1 each · $2'],
+[/^Disponible desde el (.+)$/, 'Disponível a partir de $1', 'Available from $1'],[/^Próximamente: disponible desde el (.+)\.$/, 'Em breve: disponível a partir de $1.', 'Coming soon: available from $1.'],
+[/^Preventa · disponible desde el (.+)$/, 'Pré-venda · disponível a partir de $1', 'Pre-order · available from $1'],[/^Preventa: disponible desde el (.+)$/, 'Pré-venda: disponível a partir de $1', 'Pre-order: available from $1'],
+[/^Preventa · desde (.+)$/, 'Pré-venda · a partir de $1', 'Pre-order · from $1'],
+[/^Tu pedido incluye productos en preventa\. Se entregan desde el (.+)\. Te vamos a contactar por WhatsApp para coordinar el pago por adelantado\.$/, 'Seu pedido inclui produtos em pré-venda. Serão entregues a partir de $1. Entraremos em contato pelo WhatsApp para combinar o pagamento antecipado.', 'Your order includes pre-order items. They are delivered from $1. We will contact you on WhatsApp to arrange the advance payment.'],
+[/^Pedido con preventa: (.+) te va a indicar cómo pagar por adelantado\. Entrega desde el (.+)\.$/, 'Pedido com pré-venda: $1 vai informar como pagar antecipadamente. Entrega a partir de $2.', 'Pre-order: $1 will tell you how to pay in advance. Delivery from $2.'],
+[/^Envío \((.+)\)$/, 'Frete ($1)', 'Delivery ($1)'],[/^Cupón (.+)$/, 'Cupom $1', 'Coupon $1'],[/^N° de pedido: (.+)$/, 'Nº do pedido: $1', 'Order no.: $1'],
+[/^Ya le llegó a (.+)\. Te van a contactar al número que dejaste para confirmarlo\. Guardá este link para ver el estado\.$/, 'O pedido já chegou a $1. Eles vão entrar em contato pelo número que você deixou para confirmar. Guarde este link para ver o status.', '$1 already received it. They will contact you at the number you left to confirm. Save this link to see the status.'],
+[/^Solo hay (.+)$/, 'Só há $1', 'Only $1 available'],[/^(\d+)x (.+)$/, '$1x $2', '$1x $2']
+];
+const I18N = {pt:{}, en:{}, gn:{}}; const I18N_P = {pt:[], en:[], gn:[]};
+I18N_ROWS.forEach(r=>{ I18N.pt[r[0]] = r[1]; I18N.en[r[0]] = r[2]; });
+I18N_PAT.forEach(r=>{ I18N_P.pt.push([r[0], r[1]]); I18N_P.en.push([r[0], r[2]]); });
+Object.keys(I18N_GN).forEach(k=>{ I18N.gn[k] = I18N_GN[k]; });
+I18N.gn['Inicio'] = 'Ñepyrũ';
+function trStr(s){
+  if(LANG==='es' || !s) return s;
+  const D = I18N[LANG]; if(!D) return s;
+  const m = String(s).match(/^([^\p{L}\d¿¡]*)([\s\S]*?)(\s*)$/u); if(!m) return s;
+  const core = m[2]; if(!core) return s;
+  if(D[core]!==undefined) return m[1] + D[core] + m[3];
+  for(const [re, out] of I18N_P[LANG]){ if(re.test(core)) return m[1] + core.replace(re, out) + m[3]; }
+  return s;
+}
+function trApply(root){
+  if(!root || LANG==='es') return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; const list = [];
+  while((n = w.nextNode())){ const p = n.parentElement; if(!p || p.closest('script,style,textarea,[data-notr]')) continue; list.push(n); }
+  list.forEach(n=>{ const v = n.nodeValue; if(!v || !v.trim()) return; const r = trStr(v); if(r!==v) n.nodeValue = r; });
+  root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(e=>{ ['placeholder','title','aria-label'].forEach(a=>{ const v = e.getAttribute(a); if(v){ const r = trStr(v); if(r!==v) e.setAttribute(a, r); } }); });
+}
+function storeLangKey(){ return 'mt_lang_' + (STORE ? STORE.id : 'p'); }
+function visitorLang(){ try{ const v = localStorage.getItem(storeLangKey()); return LANGS[v] ? v : ''; }catch(e){ return ''; } }
+function effectiveLang(){ if(!STORE || !CONFIG) return 'es'; return visitorLang() || (LANGS[CONFIG.lang] ? CONFIG.lang : 'es'); }
+function langMenu(){
+  const o = document.getElementById('lang-pop'); if(o){ o.remove(); return; }
+  document.body.insertAdjacentHTML('beforeend', `<div id="lang-pop" data-notr style="position:fixed; inset:0; z-index:300; background:rgba(18,22,28,.45); display:flex; align-items:flex-end; justify-content:center;" onclick="if(event.target===this) this.remove()">
+    <div style="background:#fff; width:100%; max-width:440px; border-radius:20px 20px 0 0; padding:16px 16px 24px;">
+      <div style="font-weight:800; margin-bottom:10px;">🌐 Idioma / Language</div>
+      ${Object.keys(LANGS).map(k=>`<button type="button" class="btn ${LANG===k?'btn-mango':'btn-outline'} btn-block" style="margin-bottom:8px;" onclick="setLang('${k}'); document.getElementById('lang-pop').remove();">${LANGS[k]}</button>`).join('')}
+    </div></div>`);
+}
+
 async function loadAll(){
   CONFIG = await dbLoad('config');
   await loadProducts();
@@ -1354,9 +1449,21 @@ async function loadAll(){
   try{ if(CONFIG && CONFIG.welcome && CONFIG.welcome.hasImage){ WELCOME_IMG = (await dbLoad('banner_welcome')) || ''; } }catch(e){ console.error(e); }
   try{
     const bi = await dbLoad('banners');
-    if(bi && bi.items && bi.items.length && feat('banner')){
-      const imgs = await Promise.all(bi.items.map(it=>dbLoad('banner_'+it.id)));
-      BANNERS = { effect: bi.effect||'slide', seconds: bi.seconds||4, items: bi.items.map((it,i)=>({id:it.id, link:it.link||'', img:imgs[i]})).filter(x=>x.img) };
+    SQ = {groups:[]};
+    if(bi && feat('banner')){
+      if(bi.items && bi.items.length){
+        const imgs = await Promise.all(bi.items.map(it=>dbLoad('banner_'+it.id)));
+        BANNERS = { effect: bi.effect||'slide', seconds: bi.seconds||4, items: bi.items.map((it,i)=>({id:it.id, link:it.link||'', img:imgs[i]})).filter(x=>x.img) };
+      }
+      if(Array.isArray(bi.sq) && bi.sq.length){
+        const groups = [];
+        for(const g of bi.sq){
+          const imgs = await Promise.all((g.items||[]).map(it=>dbLoad('banner_'+it.id)));
+          const items = (g.items||[]).map((it,i)=>({id:it.id, link:it.link||'', img:imgs[i]})).filter(x=>x.img);
+          if(items.length) groups.push({id:g.id, effect:g.effect||'slide', seconds:g.seconds||4, pos:g.pos||'start', after:Number(g.after)||4, size:g.size==='half'?'half':'full', items});
+        }
+        SQ = {groups};
+      }
     }
   }catch(e){ console.error(e); }
 }
@@ -1417,6 +1524,182 @@ function startBanner(seconds){
 function setupBannerOnPage(items, effect, seconds, preview){
   bannerList = items; bannerIdx = 0; bannerMix = (effect==='mix'); bannerPreview = !!preview;
   startBanner(seconds);
+}
+
+/* ---------------- banners cuadrados (esquinas redondeadas) ---------------- */
+let SQ = {groups:[]};
+let SQ_ST = {}, SQ_PREVIEW = false, SQ_SRC = [];
+function sqMeta(){ return (SQ.groups||[]).map(g=>({id:g.id, effect:g.effect||'slide', seconds:g.seconds||4, pos:g.pos||'start', after:Number(g.after)||0, size:g.size==='half'?'half':'full', items:g.items.map(b=>({id:b.id, link:bannerNorm(b.link)}))})); }
+function sqFind(gid){ return (SQ_SRC||[]).find(g=>g.id===gid); }
+function sqHtml(g, preview){
+  if(!g || !g.items || !g.items.length) return '';
+  const fx = g.effect==='mix' ? 'fade' : (g.effect||'slide');
+  return `<div class="bn sq" id="sq_${g.id}" data-sq="${g.id}" data-fx="${fx}">
+    ${g.items.map((b,i)=>`<div class="bn-slide ${i===0?'on':''}" onclick="sqClick('${g.id}',${i})"><img src="${b.img}" alt="Publicidad"></div>`).join('')}
+    ${g.items.length>1 ? `<div class="bn-dots">${g.items.map((b,i)=>`<span class="bn-dot ${i===0?'on':''}" onclick="event.stopPropagation(); sqGo('${g.id}',${i},true)"></span>`).join('')}</div>` : ''}
+  </div>`;
+}
+function sqWrap(g){ return `<div class="sq-wrap ${g.size==='half'?'half':'full'}">${sqHtml(g)}</div>`; }
+function sqClick(gid, i){
+  if(SQ_PREVIEW || window.__bnMoved) return;
+  const g = sqFind(gid); const b = g && g.items[i]; const link = b && bannerNorm(b.link);
+  if(!link) return;
+  if(link[0]==='#') navigate(link); else window.open(link, '_blank', 'noopener');
+}
+function sqGo(gid, n, manual){
+  const el = document.getElementById('sq_'+gid); if(!el) return;
+  const st = SQ_ST[gid] || (SQ_ST[gid] = {idx:0});
+  const slides = el.querySelectorAll('.bn-slide'); const dots = el.querySelectorAll('.bn-dot');
+  const len = slides.length; if(len<2) return;
+  const prev = st.idx; st.idx = ((n%len)+len)%len;
+  const g = sqFind(gid);
+  if(g && g.effect==='mix'){ const all = BANNER_EFFECTS.map(e=>e[0]).filter(x=>x!=='mix'); el.setAttribute('data-fx', all[Math.floor(Math.random()*all.length)]); }
+  slides.forEach((s,i)=>{ s.classList.toggle('on', i===st.idx); s.classList.toggle('prev', i===prev && prev!==st.idx); });
+  dots.forEach((d,i)=>d.classList.toggle('on', i===st.idx));
+  if(manual) sqStart(gid);
+}
+function sqStopAll(){ Object.keys(SQ_ST).forEach(k=>{ if(SQ_ST[k].timer){ clearInterval(SQ_ST[k].timer); } }); SQ_ST = {}; }
+function sqStart(gid){
+  const el = document.getElementById('sq_'+gid); const g = sqFind(gid); if(!el || !g) return;
+  const st = SQ_ST[gid] || (SQ_ST[gid] = {idx:0});
+  if(st.timer){ clearInterval(st.timer); st.timer = null; }
+  if(g.items.length<2) return;
+  st.timer = setInterval(()=>sqGo(gid, st.idx+1), Math.max(1, Number(g.seconds)||4)*1000);
+  if(!el.__swipe){
+    el.__swipe = true; let x0 = null;
+    el.addEventListener('touchstart', e=>{ x0 = e.touches[0].clientX; window.__bnMoved = false; }, {passive:true});
+    el.addEventListener('touchend', e=>{
+      if(x0===null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
+      if(Math.abs(dx)>40){ window.__bnMoved = true; setTimeout(()=>{ window.__bnMoved = false; }, 300); sqGo(gid, st.idx + (dx<0?1:-1), true); }
+    }, {passive:true});
+  }
+}
+function sqStartAll(src, preview){
+  SQ_SRC = src || []; SQ_PREVIEW = !!preview;
+  sqStopAll();
+  document.querySelectorAll('.bn.sq').forEach(el=>{ const gid = el.getAttribute('data-sq'); SQ_ST[gid] = {idx:0}; sqStart(gid); });
+}
+// Cards de productos con los banners cuadrados metidos donde corresponda
+function sqGridHtml(list, total, hasQuery){
+  const cards = list.map(productCard);
+  if(hasQuery || !SQ.groups.length) return cards.join('');
+  const all = cards.length >= total;
+  const ins = [];
+  SQ.groups.forEach(g=>{
+    if(!g.items.length) return;
+    if(g.pos==='start') ins.push([0, g]);
+    else if(g.pos==='end'){ if(all) ins.push([cards.length, g]); }
+    else { const n = Math.max(1, Number(g.after)||1); if(n<=cards.length) ins.push([n, g]); else if(all) ins.push([cards.length, g]); }
+  });
+  const out = []; 
+  for(let i=0;i<=cards.length;i++){
+    ins.filter(x=>x[0]===i).forEach(x=>out.push(sqWrap(x[1])));
+    if(i<cards.length) out.push(cards[i]);
+  }
+  return out.join('');
+}
+
+/* --- administración de banners cuadrados --- */
+let sqForm = null;
+function viewAdminSq(){
+  if(!gateAdmin()) return '';
+  if(!feat('banner')) return lockedView('🟦 Banners cuadrados');
+  sqForm = { groups: SQ.groups.map(g=>({...g, items: g.items.map(b=>({...b}))})), removed: [] };
+  return `
+  ${renderHeader()}
+  <div class="container section">
+    <div class="form-card">
+      <h2 style="margin-top:0;">🟦 Banners cuadrados</h2>
+      <p class="hint">Son banners cuadrados con las puntas redondeadas. Cada banner tiene sus propias fotos, transición, tiempo y link (a una web o a un producto de tu tienda). Elegí dónde aparece: <b>al principio</b>, <b>entre los productos</b> (después de cuántos productos vos decidas) o <b>al final</b> del catálogo.</p>
+      <datalist id="sq-links">${Object.values(PRODUCTS).map(p=>`<option value="#/producto/${p.id}">${escapeHtml(p.name)}</option>`).join('')}</datalist>
+      <div id="sq-editor"></div>
+      <button type="button" class="btn btn-outline btn-block" style="margin-top:12px;" onclick="sqAddGroup()">➕ Agregar un banner cuadrado</button>
+      <button type="button" class="btn btn-mango btn-block" style="margin-top:12px;" onclick="sqSave(this)">Guardar banners cuadrados</button>
+      <button class="btn btn-outline btn-block" style="margin-top:10px;" onclick="navigate('#/admin')">← Volver al panel</button>
+    </div>
+  </div>
+  ${renderFooter()}`;
+}
+function sqGroupEd(g, gi){
+  const opt = (v,l,cur)=>`<option value="${v}" ${cur===v?'selected':''}>${l}</option>`;
+  const prods = Object.values(PRODUCTS).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  return `<div class="form-card" style="margin-top:14px; border:1.5px solid #e6dcc6;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;"><strong>🟦 Banner cuadrado ${gi+1}</strong><button type="button" class="btn btn-danger btn-sm" onclick="sqDelGroup(${gi})">🗑️ Quitar</button></div>
+    <div style="max-width:240px; margin:12px auto;">${g.items.length ? sqHtml(g, true) : '<p class="hint" style="text-align:center;">Agregá fotos para ver cómo queda.</p>'}</div>
+    <div class="form-row"><label>¿Dónde aparece?</label>
+      <select class="field" onchange="sqForm.groups[${gi}].pos=this.value; sqRefresh();">
+        ${opt('start','⬆️ Al principio del catálogo',g.pos)}${opt('after','↔️ Entre los productos',g.pos)}${opt('end','⬇️ Al final del catálogo',g.pos)}
+      </select></div>
+    ${g.pos==='after' ? `<div class="form-row"><label>Después de cuántos productos</label><input class="field" type="number" min="1" max="500" value="${Number(g.after)||4}" onchange="sqForm.groups[${gi}].after=Math.max(1,Number(this.value)||4)"><p class="hint">Ej: 4 = aparece después del producto número 4.</p></div>` : ''}
+    <div class="form-row"><label>Tamaño</label>
+      <select class="field" onchange="sqForm.groups[${gi}].size=this.value; sqRefresh();">
+        ${opt('half','◻️ Chico (ocupa un lugar, como un producto)',g.size)}${opt('full','⬜ Grande (ocupa todo el ancho)',g.size)}
+      </select></div>
+    <div class="form-row"><label>Tipo de transición</label>
+      <select class="field" onchange="sqForm.groups[${gi}].effect=this.value; sqRefresh();">${BANNER_EFFECTS.map(e=>opt(e[0],e[1],g.effect)).join('')}</select></div>
+    <div class="form-row"><label>Segundos entre fotos</label><input class="field" type="number" min="1" max="60" step="0.5" value="${g.seconds||4}" onchange="sqForm.groups[${gi}].seconds=Number(this.value)||4; sqRefresh();"></div>
+    <div class="form-row"><label>Agregar fotos (podés elegir varias)</label><input class="field" type="file" accept="image/*" multiple onchange="sqAddFiles(event,${gi})"><p class="hint">Se recortan solas en cuadrado, para que se vean siempre completas.</p></div>
+    ${g.items.map((b,ii)=>`<div class="bn-row" style="flex-wrap:wrap;">
+      <img src="${b.img}" style="width:56px; height:56px;">
+      <div style="flex:1; min-width:150px; display:flex; flex-direction:column; gap:6px;">
+        <select class="field" onchange="if(this.value){ sqForm.groups[${gi}].items[${ii}].link=this.value; sqRefresh(); }"><option value="">🛍️ Llevar a un producto...</option>${prods.map(p=>`<option value="#/producto/${p.id}" ${b.link==='#/producto/'+p.id?'selected':''}>${escapeHtml(p.name)}</option>`).join('')}</select>
+        <input class="field" list="sq-links" placeholder="O pegá un link de una web (opcional)" value="${escapeHtml(b.link||'')}" oninput="sqForm.groups[${gi}].items[${ii}].link=this.value">
+      </div>
+      <div style="display:flex; flex-direction:column; gap:4px;">
+        <button type="button" class="btn btn-outline btn-sm" ${ii===0?'disabled':''} onclick="sqMove(${gi},${ii},-1)">↑</button>
+        <button type="button" class="btn btn-outline btn-sm" ${ii===g.items.length-1?'disabled':''} onclick="sqMove(${gi},${ii},1)">↓</button>
+      </div>
+      <button type="button" class="btn btn-danger btn-sm" onclick="sqDelItem(${gi},${ii})">✕</button>
+    </div>`).join('')}
+  </div>`;
+}
+function sqRefresh(){
+  const box = document.getElementById('sq-editor'); if(!box || !sqForm) return;
+  box.innerHTML = sqForm.groups.length ? sqForm.groups.map(sqGroupEd).join('') : '<p class="hint">Todavía no creaste ningún banner cuadrado.</p>';
+  sqStartAll(sqForm.groups, true);
+}
+function sqAddGroup(){
+  if(sqForm.groups.length>=10){ toast('Podés tener hasta 10 banners cuadrados.'); return; }
+  sqForm.groups.push({id:uid('sqg'), effect:'slide', seconds:4, pos:'start', after:4, size:'half', items:[]}); sqRefresh();
+}
+function sqDelGroup(gi){
+  if(!confirm('¿Quitar este banner cuadrado y sus fotos?')) return;
+  const g = sqForm.groups.splice(gi,1)[0]; g.items.forEach(b=>{ if(!b.isNew) sqForm.removed.push(b.id); }); sqRefresh();
+}
+function sqDelItem(gi,ii){ const b = sqForm.groups[gi].items.splice(ii,1)[0]; if(b && !b.isNew) sqForm.removed.push(b.id); sqRefresh(); }
+function sqMove(gi,ii,d){ const a = sqForm.groups[gi].items, j = ii+d; if(j<0||j>=a.length) return; [a[ii],a[j]] = [a[j],a[ii]]; sqRefresh(); }
+function sqAddFiles(ev, gi){
+  const files = Array.from(ev.target.files||[]); let pending = files.length; if(!pending) return;
+  files.forEach(file=>{
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      const img = new Image();
+      img.onload = ()=>{
+        const s = Math.min(img.width, img.height), out = Math.min(800, s);
+        const c = document.createElement('canvas'); c.width = out; c.height = out;
+        c.getContext('2d').drawImage(img, (img.width-s)/2, (img.height-s)/2, s, s, 0, 0, out, out);
+        sqForm.groups[gi].items.push({id:uid('sq'), img:c.toDataURL('image/jpeg',0.72), link:'', isNew:true});
+        if(--pending===0){ sqRefresh(); ev.target.value=''; }
+      };
+      img.onerror = ()=>{ if(--pending===0) sqRefresh(); };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+async function sqSave(btn){
+  if(btn) btn.disabled = true;
+  try{
+    for(const g of sqForm.groups){ for(const b of g.items){ if(b.isNew){ const ok = await withTimeout(dbSave('banner_'+b.id, b.img), 15000); if(ok===false||ok==='__timeout__'){ toast('No se pudo guardar una foto.'); return; } } } }
+    for(const id of sqForm.removed){ try{ await dbDelete('banner_'+id); }catch(e){} }
+    const next = sqForm.groups.filter(g=>g.items.length).map(g=>({...g, link:undefined, items:g.items.map(b=>({id:b.id, img:b.img, link:bannerNorm(b.link)}))}));
+    const prev = SQ.groups; SQ.groups = next;
+    const idx = { effect: BANNERS.effect||'slide', seconds: BANNERS.seconds||4, items: (BANNERS.items||[]).map(b=>({id:b.id, link:bannerNorm(b.link)})), sq: sqMeta() };
+    const ok = await withTimeout(dbSave('banners', idx), 10000);
+    if(ok===false||ok==='__timeout__'){ SQ.groups = prev; return; }
+    sqForm.groups.forEach(g=>g.items.forEach(b=>{ delete b.isNew; })); sqForm.removed = [];
+    toast('Banners cuadrados guardados.');
+  } finally { if(btn) btn.disabled = false; }
 }
 
 /* --- administración de banners --- */
@@ -1501,7 +1784,7 @@ async function saveBanners(btn){
   try{
     for(const b of bnForm.items){ if(b.isNew){ const ok = await withTimeout(dbSave('banner_'+b.id, b.img), 15000); if(ok===false||ok==='__timeout__'){ toast('No se pudo guardar una foto.'); return; } } }
     for(const id of bnRemoved){ try{ await dbDelete('banner_'+id); }catch(e){} }
-    const idx = { effect: bnForm.effect, seconds: bnForm.seconds, items: bnForm.items.map(b=>({id:b.id, link:bannerNorm(b.link)})) };
+    const idx = { effect: bnForm.effect, seconds: bnForm.seconds, items: bnForm.items.map(b=>({id:b.id, link:bannerNorm(b.link)})), sq: sqMeta() };
     const ok = await withTimeout(dbSave('banners', idx), 10000);
     if(ok===false||ok==='__timeout__') return;
     BANNERS = { effect: idx.effect, seconds: idx.seconds, items: bnForm.items.map(b=>({id:b.id, img:b.img, link:bannerNorm(b.link)})) };
@@ -1522,7 +1805,7 @@ function saveCart(cart){
 }
 function lineKey(productId, variantName){ return productId + '::' + (variantName||''); }
 function addToCart(productId, qty, variantName){
-  { const pp = PRODUCTS[productId]; if(pp && (soonP(pp) || pp.status==='agotado')){ toast('Este producto no está disponible ahora.'); return; } }
+  { const pp = PRODUCTS[productId]; if(pp && ((soonP(pp) && !preP(pp)) || pp.status==='agotado')){ toast('Este producto no está disponible ahora.'); return; } }
   qty = Math.max(wsMin(PRODUCTS[productId]||{}), Number(qty)||1);
   variantName = variantName || '';
   const cart = getCart();
@@ -1560,7 +1843,8 @@ function cartLineItems(){
     return {
       productId:i.productId, name:p.name, variantName:i.variantName||'', price, qty:i.qty,
       image:p.thumb||(p.images&&p.images[0])||PLACEHOLDER_IMG, status:p.status,
-      unit:p.unit||'', minQty:wsMin(p), maxQty:wsMaxQty(p)
+      unit:p.unit||'', minQty:wsMin(p), maxQty:wsMaxQty(p),
+      preorder: preP(p), availableFrom: preP(p) ? p.availableFrom : ''
     };
   }).filter(Boolean);
 }
@@ -1666,7 +1950,7 @@ const NAV_ICONS = {"home": "<svg viewBox=\"0 0 24 24\"><path d=\"M4 10.5 12 4l8 
 function renderHeader(){
   const n = cartCount(); const p0 = (parseHash().parts[0] || '');
   const on = k => p0===k ? ' on' : '';
-  const acct = (feat('login_optional') || feat('login_required'));
+  const acct = true;
   const it = (cls, fn, ic, lb)=>`<button class="bn-item${cls}" onclick="${fn}"><span class="ic">${ic}</span><span class="lb">${lb}</span></button>`;
   return `<nav class="bnav"><div class="bnav-in">
     ${it(p0==='' ? ' on' : '', "navigate('#/')", NAV_ICONS.home, t('Inicio'))}
@@ -1674,7 +1958,7 @@ function renderHeader(){
     ${acct ? it(on('registro'), "navigate('#/registro')", NAV_ICONS.user, getCustomer() ? 'Mi cuenta' : 'Ingresar') : ''}
     ${isAdminUiVisible() ? it(on('admin'), "navigate('#/admin')", NAV_ICONS.admin, 'Administrar') : ''}
     ${sellerSession ? it(on('vendedor'), "navigate('#/vendedor')", NAV_ICONS.seller, 'Vendedor') : ''}
-    ${it('', "setLang(LANG==='es'?'gn':'es')", NAV_ICONS.lang, LANG==='es' ? 'ES' : 'GN')}
+    ${it('', "langMenu()", NAV_ICONS.lang, LANG.toUpperCase())}
   </div></nav>`;
 }
 function renderFooter(){
@@ -1808,7 +2092,7 @@ function productCard(p){
     <div class="imgwrap">
       <img src="${img}" alt="${escapeHtml(p.name)}" loading="lazy">
       ${discount>0?`<div class="badge">-${discount}%</div>`:''}
-      ${soonP(p)?`<div class="badge-soon">⏳ Próximamente</div>`:(p.status==='agotado'?`<div class="badge-out">${t('Sin stock')}</div>`:'')}
+      ${soonP(p)?`<div class="badge-soon">${preP(p)?'🕒 Preventa':'⏳ Próximamente'}</div>`:(p.status==='agotado'?`<div class="badge-out">${t('Sin stock')}</div>`:'')}
     </div>
     <div class="info">
       <div class="name">${escapeHtml(p.name)}</div>
@@ -1819,7 +2103,7 @@ function productCard(p){
           ${p.oldPrice?`<span class="price-old">${money(p.oldPrice)}</span>`:''}
         `}
       </div>
-      ${soonP(p) ? `<div class="hint" style="color:#5b4bc4; font-weight:700;">⏳ Disponible desde el ${fmtDay(p.availableFrom)}</div>` : (isLowStock(p) ? `<div class="hint" style="color:var(--coral); font-weight:700;">¡Últimas ${p.stock} unidades!</div>` : '')}
+      ${soonP(p) ? `<div class="hint" style="color:#5b4bc4; font-weight:700;">${preP(p)?'🕒 Preventa: disponible desde el '+fmtDay(p.availableFrom):'⏳ Disponible desde el '+fmtDay(p.availableFrom)}</div>` : (isLowStock(p) ? `<div class="hint" style="color:var(--coral); font-weight:700;">¡Últimas ${p.stock} unidades!</div>` : '')}
       <div class="cta">${t('Ver producto')}</div>
     </div>
   </div>`;
@@ -1852,7 +2136,7 @@ function viewSetup(){
           <div id="cover-preview" style="margin-top:8px;"></div>
           <p class="hint">Una foto ancha que se muestra arriba de tu catálogo (por ejemplo, una foto de tu local o tus productos).</p>
         </div>
-        <div class="form-row"><label>Nombre de tu local</label><input class="field" name="businessName" required></div>
+        <div class="form-row"><label>Nombre de tu local</label><input class="field" name="businessName" required value="${escapeHtml((STORE&&STORE.name)||'')}"></div>
         <div class="form-row"><label>WhatsApp de contacto</label><input class="field" name="whatsapp" type="tel" required placeholder="595 9xx xxx xxx"></div>
         <div class="form-row"><label>Descripción breve</label><textarea class="field" name="description" placeholder="Contales a tus clientes qué vendés"></textarea></div>
         <button type="button" class="btn btn-mango btn-block" onclick="doSetup(fakeEvent(this.closest('form')))">Crear mi tienda</button>
@@ -2109,7 +2393,7 @@ async function loadAdminData(){
 // Google abre su pantalla y vuelve a esta página: guardamos qué se quería hacer para seguir al volver.
 async function googleLogin(kind){
   if(!sb){ toast('El acceso con Google no está disponible en este momento.'); return null; }
-  if((window.IN_APP || /FBAN|FBAV|Instagram|Messenger|TikTok|Snapchat|Line\/|MicroMessenger|; wv\)/i.test(navigator.userAgent||'')) && !(function(){ try{ return sessionStorage.getItem('mt_inapp_ok')==='1'; }catch(e){ return false; } })()){ try{ copyText(location.href); }catch(e){} try{ if(window.inAppCard){ window.__booted = true; document.getElementById('app').innerHTML = inAppCard(); window.scrollTo(0,0); return null; } }catch(e){} toast('Estás dentro de otra app y Google no lo permite. Ya copié el link: pegalo en Chrome o Safari.'); return null; }
+  if(/FBAN|FBAV|Instagram|Messenger|TikTok|Snapchat|Line\/|MicroMessenger/i.test(navigator.userAgent||'') && !(function(){ try{ return sessionStorage.getItem('mt_inapp_ok')==='1'; }catch(e){ return false; } })()) { try{ copyText(location.href); }catch(e){} toast('Estás dentro de otra app y Google no lo permite. Ya copié el link: pegalo en Chrome o Safari.'); return null; }
   try{ sessionStorage.setItem('mt_pending', JSON.stringify({kind: kind||'customer', slug: getSlug(), hash: location.hash, back: window.__afterReg || null})); }catch(e){}
   try{
     const {error} = await sb.auth.signInWithOAuth({provider:'google', options:{redirectTo: location.origin + location.pathname, queryParams:{prompt:'select_account'}}});
@@ -2164,7 +2448,7 @@ function viewRegistro(){
       <h2 style="margin-top:0;">👤 Mi cuenta</h2>
       <p class="hint" style="margin-bottom:14px;">Entrá con Google y tus datos se completan solos en cada pedido, desde cualquier celular. Si es tu primera vez, te pedimos unos datos una sola vez.</p>
       <button type="button" class="btn btn-primary btn-block" onclick="customerGoogle(this)">${GOOGLE_G} Continuar con Google</button>
-      <p class="hint" style="margin-top:10px;">También podés pedir sin registrarte.</p>
+      <p class="hint" style="margin-top:10px;">Podés ver el catálogo sin entrar. Para pedir necesitás tu cuenta, así después seguís tu pedido.</p>
     </div>
   </div>
   ${renderFooter()}`;
@@ -2192,11 +2476,30 @@ function viewRegistro(){
         </label>
         <button type="button" class="btn btn-mango btn-block" onclick="submitRegistro(this)">${c.id ? 'Guardar mis datos' : 'Guardar'}</button>
       </form>
+      ${myOrdersHtml()}
       <button type="button" class="btn btn-outline btn-block" style="margin-top:10px;" onclick="forgetCustomer()">Cerrar sesión</button>
       ${c.id ? `<button type="button" class="btn btn-sm" style="margin-top:8px; background:none; color:var(--ink-soft); text-decoration:underline; width:100%;" onclick="deleteMyData()">🗑️ Borrar mis datos</button>` : ''}
     </div>
   </div>
   ${renderFooter()}`;
+}
+
+// Mis pedidos (la clienta ve el estado de sus compras desde cualquier celular)
+function loadMyOrders(){
+  if(!sb || !STORE || !AUTH_USER) return;
+  const uid = AUTH_USER.uid; if(window.__moLoading===uid) return; window.__moLoading = uid;
+  sb.rpc('my_orders', {p_store: STORE.id}).then(r=>{
+    window.__moLoading = null;
+    window.__myOrders = {uid, list: (r && Array.isArray(r.data)) ? r.data : [], err: !!(r && r.error)};
+    if((parseHash().parts[0]||'')==='registro') render();
+  }).catch(()=>{ window.__moLoading = null; window.__myOrders = {uid, list:[], err:true}; });
+}
+function myOrdersHtml(){
+  if(!AUTH_USER || adminSession) return '';
+  const m = window.__myOrders;
+  if(!m || m.uid !== AUTH_USER.uid){ setTimeout(loadMyOrders, 0); return `<div class="section" style="margin-top:16px;"><h3 style="margin:0 0 6px;">🧾 Mis pedidos</h3><p class="hint">Buscando tus pedidos...</p></div>`; }
+  if(!m.list.length) return `<div class="section" style="margin-top:16px;"><h3 style="margin:0 0 6px;">🧾 Mis pedidos</h3><p class="hint">${m.err?'No pudimos cargar tus pedidos. Probá de nuevo más tarde.':'Todavía no hiciste pedidos.'}</p></div>`;
+  return `<div class="section" style="margin-top:16px;"><h3 style="margin:0 0 6px;">🧾 Mis pedidos</h3>${m.list.map(o=>`<div class="order-card" style="cursor:pointer;" onclick="window.__justOrdered=null; navigate('#/pedido/${escapeHtml(o.id)}')"><div style="display:flex; justify-content:space-between; align-items:center; gap:8px;"><strong>${new Date(o.createdAt).toLocaleDateString('es-PY')} · ${money(o.total)}</strong><span class="order-status order-status-${escapeHtml(o.status||'nuevo')}">${escapeHtml(o.status||'nuevo')}</span></div>${o.preorder?'<div class="hint" style="margin-top:4px;">🕒 Preventa</div>':''}<div class="hint" style="margin-top:4px;">Tocá para ver el detalle</div></div>`).join('')}</div>`;
 }
 function regGetLocation(){
   const st = document.getElementById('reg-loc-status');
@@ -2409,7 +2712,7 @@ function viewCatalogo(query){
     ${wlBannerHtml()}
     ${BANNERS.items.length ? `<div class="section" style="padding-bottom:0;">${bannerHtml(BANNERS.items, BANNERS.effect)}</div>` : ''}
     <div class="section">
-      ${items.length ? `<div class="grid-products" id="cat-grid">${shownItems.map(productCard).join('')}</div>${catMoreBtn(items.length, shownItems.length)}` : emptyState('📦', adminSession ? 'Todavía no publicaste productos. Tocá "Administrar" para cargar el primero.' : 'Este catálogo todavía no tiene productos.')}
+      ${items.length ? `<div class="grid-products" id="cat-grid">${sqGridHtml(shownItems, items.length, !!q)}</div>${catMoreBtn(items.length, shownItems.length)}` : emptyState('📦', adminSession ? 'Todavía no publicaste productos. Tocá "Administrar" para cargar el primero.' : 'Este catálogo todavía no tiene productos.')}
     </div>
   </div>
   ${renderFooter()}
@@ -2499,7 +2802,7 @@ function flavorRenderSheet(){
 function addProductToCart(id){
   const p = PRODUCTS[id]; if(!p) return;
   if(!cartOn(p)){ toast('Este producto se consulta por WhatsApp.'); return; }
-  if(soonP(p)){ toast('Todavía no está disponible.'); return; }
+  if(soonP(p) && !preP(p)){ toast('Todavía no está disponible.'); return; }
   const base = window.__pdVariant || '';
   const max = variantMax(p);
   if(max<=0){ addToCart(id, window.__pdQty, base || null); return; }
@@ -2531,7 +2834,7 @@ function viewProducto(id){
   const images = (p.images && p.images.length) ? p.images : [PLACEHOLDER_IMG];
   const idx = window.__pdIdx || 0;
   const discount = p.oldPrice ? Math.round(100-(p.price/p.oldPrice*100)) : 0;
-  const disabled = p.status==='agotado' || soonP(p);
+  const disabled = p.status==='agotado' || (soonP(p) && !preP(p));
   window.__pdQty = Math.max(window.__pdQty || 1, wsMin(p));
   const hasVariants = p.variants && p.variants.length>0;
   if(hasVariants && !window.__pdVariant) window.__pdVariant = p.variants[0].name;
@@ -2552,6 +2855,7 @@ function viewProducto(id){
           <span class="tag" style="font-size:10.5px; padding:3px 7px; margin:0 4px 4px 0;">${catInfo(p.category).icon} ${catInfo(p.category).name}</span>
           ${isService(p) ? `<span class="tag" style="font-size:10.5px; padding:3px 7px; margin:0 4px 4px 0;">📣 Servicio</span>` : `<span class="tag" style="font-size:10.5px; padding:3px 7px; margin:0 4px 4px 0;">${p.status==='agotado'?'❌ '+t('Sin stock'):(p.status==='pausado'?'⏸️ No visible':'✅ '+t('Disponible'))}</span>`}
           ${isLowStock(p) ? `<span class="tag" style="font-size:10.5px; padding:3px 7px; margin:0 4px 4px 0; background:var(--coral-tint); color:#8A2A1C;">🔥 ¡Últimas ${p.stock}!</span>` : ''}
+          ${preP(p) ? `<span class="tag" style="font-size:10.5px; padding:3px 7px; margin:0 4px 4px 0; background:#efe9ff; color:#5b4bc4;">🕒 Preventa · disponible desde el ${fmtDay(p.availableFrom)}</span>` : ''}
         </div>
         ${wsTierBox(p)}
         ${p.description ? `<div class="pd-desc-clamp">${escapeHtml(p.description)}</div>` : ''}
@@ -2570,7 +2874,7 @@ function viewProducto(id){
             <button type="button" onclick="window.__pdQty=Math.min(${wsMaxQty(p)},window.__pdQty+1); render();">+</button>
           </div>
         </div>
-        <button class="btn btn-mango btn-block" style="padding:9px; font-size:13px;" onclick="addProductToCart('${p.id}')">🛒 ${(needFlavors && potsDone()<window.__pdPots.length) ? (window.__pdPots.length>1 ? 'Elegí los sabores de cada pote' : 'Elegí tus sabores') : t('Agregar al carrito')}</button>
+        <button class="btn btn-mango btn-block" style="padding:9px; font-size:13px;" onclick="addProductToCart('${p.id}')">🛒 ${(needFlavors && potsDone()<window.__pdPots.length) ? (window.__pdPots.length>1 ? 'Elegí los sabores de cada pote' : 'Elegí tus sabores') : (preP(p) ? t('Reservar (preventa)') : t('Agregar al carrito'))}</button>
         ` : `<div class="item-unavailable" style="margin:6px 0; padding:8px; font-size:12px;">${soonP(p) ? '⏳ Próximamente: disponible desde el '+fmtDay(p.availableFrom)+'.' : 'Sin stock por el momento.'}</div>${wlBtnHtml(p)}`}
         <a class="btn btn-whatsapp btn-block" style="margin-top:6px; padding:${cartOn(p)?'9px':'12px'}; font-size:${cartOn(p)?'13px':'14.5px'}; ${(disabled && cartOn(p))?'opacity:.6;':''}" href="${waLink(contactPhone(p), msg)}" target="_blank" onclick="registerClick('${p.id}')">💬 ${cartOn(p) ? t('Preguntar por WhatsApp') : (isService(p) ? 'Quiero este servicio' : 'Consultar por WhatsApp')}</a>
       </div>
@@ -2649,9 +2953,7 @@ function viewAdminSaludo(){
   <div class="container section">
     <div class="form-card">
       <h2 style="margin-top:0;">👥 Registro de clientes</h2>
-      <p class="hint">Elegí si tus clientes necesitan entrar con Google para confirmar un pedido.</p>
-      <label style="display:flex; gap:8px; align-items:flex-start; margin:8px 0;"><input type="radio" name="loginMode" value="optional" ${CONFIG.loginMode==='required'?'':'checked'} style="margin-top:3px;"><span><strong>Opcional</strong>: pueden pedir con solo nombre y WhatsApp, o entrar con Google si quieren.</span></label>
-      <label style="display:flex; gap:8px; align-items:flex-start; margin:8px 0;"><input type="radio" name="loginMode" value="required" ${CONFIG.loginMode==='required'?'checked':''} ${feat('login_required')?'':'disabled'} style="margin-top:3px;"><span><strong>Obligatorio${feat('login_required')?'':' 🔒 (plan superior)'}</strong>: tienen que entrar con Google y completar sus datos para confirmar el pedido. Podés ver el catálogo igual.</span></label>
+      <p class="hint">🔒 Para pedir, tus clientas entran con Google y completan sus datos una sola vez. Así pueden ver el estado de sus pedidos en «Mis pedidos» desde cualquier celular. Siempre pueden ver el catálogo sin entrar.</p>
     </div>
     <div class="form-card" style="margin-top:14px;">
       <h2 style="margin-top:0;">👋 Pantalla de bienvenida</h2>
@@ -2664,7 +2966,10 @@ function viewAdminSaludo(){
         <div id="wl-img-prev" style="margin-top:8px;"></div>
       </div>
       <div class="form-row"><label>Texto del botón</label><input class="field" id="wl-btn" maxlength="30" placeholder="Ver el catálogo" value="${escapeHtml(w.buttonText||'')}"></div>
-      <div class="form-row"><label>Link del botón (opcional)</label><input class="field" id="wl-link" placeholder="https://... o dejalo vacío para solo cerrar" value="${escapeHtml(w.link||'')}"></div>
+      <div class="form-row"><label>¿A dónde lleva el botón? (opcional)</label>
+        <select class="field" onchange="document.getElementById('wl-link').value=this.value;"><option value="">Solo cerrar (sin link)</option><option value="#/" ${(w.link||'')==='#/'?'selected':''}>🏠 Al catálogo</option><optgroup label="🛍️ A un producto">${Object.values(PRODUCTS).sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(p=>`<option value="#/producto/${p.id}" ${(w.link||'')==='#/producto/'+p.id?'selected':''}>${escapeHtml(p.name)}</option>`).join('')}</optgroup></select>
+        <input class="field" id="wl-link" style="margin-top:6px;" placeholder="O pegá un link de una web: https://..." value="${escapeHtml(w.link||'')}">
+        <p class="hint">Elegí un producto de la lista o pegá un link. Al tocar el botón, el cliente va directo ahí.</p></div>
       <div class="form-row"><label>¿Cada cuánto se muestra?</label>
         <select class="field" id="wl-every">
           <option value="once" ${(w.every||'once')==='once'?'selected':''}>Una sola vez por cliente (vuelve a salir si cambiás el mensaje)</option>
@@ -2728,7 +3033,7 @@ async function saveSaludo(btn){
     toast('Guardado.');
   } finally { if(btn) btn.disabled = false; }
 }
-function loginRequired(){ return !!(CONFIG && CONFIG.loginMode==='required' && feat('login_required')) || (wsOn() && !!W().approval); }
+function loginRequired(){ return true; }
 function isRegistered(){ const c = getCustomer(); return !!(c && c.id); }
 function viewCarrito(){
   const needLogin = loginRequired() && !isRegistered();
@@ -2744,7 +3049,7 @@ function viewCarrito(){
         <div class="cart-item">
           <img src="${it.image}" alt="${escapeHtml(it.name||'')}">
           <div class="ci-info">
-            <div class="ci-name">${escapeHtml(it.name)}${it.variantName?` <span class="tag">${escapeHtml(it.variantName)}</span>`:''}${it.status==='agotado'?' <span class="tag" style="background:var(--coral-tint); color:#8A2A1C;">Sin stock</span>':''}</div>
+            <div class="ci-name">${escapeHtml(it.name)}${it.variantName?` <span class="tag">${escapeHtml(it.variantName)}</span>`:''}${it.preorder?` <span class="tag" style="background:#efe9ff;color:#5b4bc4;">🕒 Preventa · desde ${fmtDay(it.availableFrom)}</span>`:''}${it.status==='agotado'?' <span class="tag" style="background:var(--coral-tint); color:#8A2A1C;">Sin stock</span>':''}</div>
             <div class="ci-price">${money(it.price)} c/u${it.unit?' · '+escapeHtml(it.unit):''}</div>${wsLineWarn(it)}
             <div class="qty-stepper" style="margin-top:6px;">
               <button type="button" onclick="updateCartQty('${it.productId}', '${escapeHtml(it.variantName).replace(/'/g,"\\'")}', ${it.qty-1})">−</button>
@@ -2790,6 +3095,7 @@ function viewCarrito(){
           <button type="button" class="btn btn-primary btn-block" onclick="window.__afterReg='#/carrito'; customerGoogle(this)">${GOOGLE_G} Continuar con Google</button>
         </div>` : ''}
         <div ${needLogin ? 'style="display:none"' : ''}>
+        ${items.some(i=>i.preorder) ? `<div class="form-card" style="background:#efe9ff; border:1px solid #d6c9ff; margin-top:12px;"><span class="hint" style="color:#3d2f99;">Tu pedido incluye productos en preventa. Se entregan desde el ${fmtDay(items.filter(i=>i.preorder).map(i=>i.availableFrom).sort().pop())}. Te vamos a contactar por WhatsApp para coordinar el pago por adelantado.</span></div>` : ''}
         <h3 style="margin-top:14px;">${t('Tus datos para el pedido')}</h3>
         <form id="checkout-form">
           <div class="form-row"><label>${t('Tu nombre')}</label><input class="field" name="customerName" required value="${escapeHtml((getCustomer()||{}).name||'')}"></div>
@@ -2836,7 +3142,8 @@ async function submitCheckout(btn){
   const order = {
     id, customerName, customerPhone, notes, deliveryTime,
     customerId: ((AUTH_USER && !adminSession) ? AUTH_USER.uid : ''), customerAddress: (getCustomer()||{}).address || '', customerMapsUrl: customerMapsUrl(getCustomer()),
-    items: items.map(it=>({productId:it.productId, name:it.name, variantName:it.variantName||'', price:it.price, qty:it.qty, available:true, note:''})),
+    items: items.map(it=>({productId:it.productId, name:it.name, variantName:it.variantName||'', price:it.price, qty:it.qty, available:true, note:'', ...(it.preorder ? {preorder:true, availableFrom:it.availableFrom} : {})})),
+    ...(items.some(i=>i.preorder) ? {preorder:true, preorderFrom: items.filter(i=>i.preorder).map(i=>i.availableFrom).sort().pop()} : {}),
     subtotal: t.subtotal,
     zoneName: t.zone ? t.zone.name : '', zonePrice: t.zonePrice,
     couponCode: t.coupon ? t.coupon.code : '', discount: t.discount,
@@ -2856,7 +3163,7 @@ async function submitCheckout(btn){
 
   clearCart();
   window.__cartZoneIndex = null; window.__cartCoupon = null; window.__cartCouponError = '';
-  window.__justOrdered = id;
+  window.__justOrdered = id; window.__myOrders = null;
   navigate('#/pedido/'+id);
 }
 
@@ -2869,15 +3176,16 @@ function viewPedido(orderId){
   ${renderHeader()}
   <div class="container section">
     <div style="max-width:520px; margin:0 auto;">
-      ${window.__justOrdered===orderId ? `<div class="form-card" style="background:#e3f6e8; border:1px solid #b6e3c3; margin-bottom:12px;"><strong>✅ ¡Pedido enviado!</strong><p class="hint" style="margin:4px 0 0;">Ya le llegó a ${escapeHtml(CONFIG.businessName)}. Te van a contactar al número que dejaste para confirmarlo. Guardá este link para ver el estado.</p></div>` : ''}
+      ${window.__justOrdered===orderId ? `<div class="form-card" style="background:#e3f6e8; border:1px solid #b6e3c3; margin-bottom:12px;"><strong>✅ ¡Pedido enviado!</strong><p class="hint" style="margin:4px 0 0;">Ya le llegó a ${escapeHtml(CONFIG.businessName)}. Te van a contactar al número que dejaste para confirmarlo.</p><button type="button" class="btn btn-outline btn-block" style="margin-top:10px;" onclick="window.__justOrdered=null; navigate('#/registro')">🧾 Ver todos mis pedidos</button><p class="hint" style="margin:8px 0 0;">Entrá a «Mi cuenta» cuando quieras para seguir tu pedido. Tip: agregá este catálogo a tu pantalla de inicio para abrirlo como una app.</p></div>` : ''}
       <div class="section-head"><h2>🧾 Tu pedido</h2><span class="order-status order-status-${o.status}">${o.status}</span></div>
       <p class="hint">N° de pedido: ${orderId} · ${new Date(o.createdAt).toLocaleString('es-PY')}</p>
+      ${o.preorder ? `<div class="form-card" style="background:#efe9ff; border:1px solid #d6c9ff; margin:10px 0;"><span class="hint" style="color:#3d2f99;">Pedido con preventa: ${escapeHtml(CONFIG.businessName)} te va a indicar cómo pagar por adelantado. Entrega desde el ${fmtDay(o.preorderFrom)}.</span></div>` : ''}
       ${o.deliveryTime ? `<p class="hint">📅 Para: ${new Date(o.deliveryTime).toLocaleString('es-PY')}</p>` : ''}
       ${missingItems(o).length ? `<div class="item-unavailable" style="margin:10px 0; padding:12px;"><b>⚠️ No pudimos conseguir ${missingItems(o).length===1?'un producto':'algunos productos'} de tu pedido.</b><div style="margin-top:4px;">Tu nuevo total es <b>${money(o.total)}</b>. ${escapeHtml(CONFIG.businessName)} se va a comunicar con vos; también podés escribirnos.</div></div>` : ''}
       ${o.items.map(it=>`
         <div class="cart-item" ${it.available===false?'style="opacity:.65;"':''}>
           <div class="ci-info">
-            <div class="ci-name">${it.available===false?'<s>':''}${it.qty}x ${escapeHtml(it.name)}${it.variantName?` <span class="tag">${escapeHtml(it.variantName)}</span>`:''}</div>
+            <div class="ci-name">${it.available===false?'<s>':''}${it.qty}x ${escapeHtml(it.name)}${it.variantName?` <span class="tag">${escapeHtml(it.variantName)}</span>`:''}${it.preorder?` <span class="tag" style="background:#efe9ff;color:#5b4bc4;">🕒 Preventa · desde ${fmtDay(it.availableFrom)}</span>`:''}</div>
             <div class="ci-price">${money(it.price)} c/u · Subtotal ${money(it.price*it.qty)}</div>
             ${it.available===false ? `<div class="item-unavailable">⚠️ ${escapeHtml(it.note||'No está disponible.')}</div>` : (it.note ? `<div class="hint">📝 ${escapeHtml(it.note)}</div>` : '')}
           </div>
@@ -2952,6 +3260,7 @@ function viewAdmin(){
       <button class="act-tile" onclick="navigate('#/admin/tienda')"><span class="ic">✏️</span>Editar mi tienda</button>
       <button class="act-tile" onclick="navigate('#/admin/configuracion')"><span class="ic">⚙️</span>Envíos y cupones</button>
       <button class="act-tile" onclick="navigate('#/admin/banners')"><span class="ic">📢</span>Banner de publicidad${feat('banner')?'':' 🔒'}</button>
+      <button class="act-tile" onclick="navigate('#/admin/cuadrados')"><span class="ic">🟦</span>Banners cuadrados${feat('banner')?'':' 🔒'}</button>
       <button class="act-tile" onclick="navigate('#/admin/saludo')"><span class="ic">👋</span>Bienvenida y registro</button>
       <button class="act-tile" onclick="navigate('#/admin/clientes')"><span class="ic">👥</span>Clientes</button>
       <button class="act-tile" onclick="navigate('#/admin/mayorista')"><span class="ic">🏭</span>Modo mayorista${feat('wholesale')?(wsOn()?'':' (apagado)'):' 🔒'}</button>
@@ -3113,7 +3422,7 @@ function viewAdminPedidos(){
     ${orders.length ? orders.map(o=>`
       <div class="order-card" onclick="navigate('#/admin/pedido/${o.id}')">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <strong>${escapeHtml(o.customerName)}${o.sellerName?' <span class="tag">🧑‍💼 '+escapeHtml(o.sellerName)+'</span>':''}${o.payMethod==='credito'?' <span class="tag">💳 a cuenta</span>':''}${orderNeedsAttention(o)?' <span class="tag" style="background:#fff3d6;color:#8a5a00;">⚠️ falta producto</span>':''}${orderPriceCheck(o).length?' <span class="tag" style="background:#ffe3e0;color:#9b1c1c;">⚠️ revisar precio</span>':''}${o.sentDeposit?' <span class="tag">📦 depósito</span>':''}${o.sentBilling?' <span class="tag">🧾 facturado</span>':''}</strong>
+          <strong>${escapeHtml(o.customerName)}${o.sellerName?' <span class="tag">🧑‍💼 '+escapeHtml(o.sellerName)+'</span>':''}${o.payMethod==='credito'?' <span class="tag">💳 a cuenta</span>':''}${o.preorder?' <span class="tag" style="background:#efe9ff;color:#5b4bc4;">🕒 Preventa · '+fmtDay(o.preorderFrom)+'</span>':''}${orderNeedsAttention(o)?' <span class="tag" style="background:#fff3d6;color:#8a5a00;">⚠️ falta producto</span>':''}${orderPriceCheck(o).length?' <span class="tag" style="background:#ffe3e0;color:#9b1c1c;">⚠️ revisar precio</span>':''}${o.sentDeposit?' <span class="tag">📦 depósito</span>':''}${o.sentBilling?' <span class="tag">🧾 facturado</span>':''}</strong>
           <span class="order-status order-status-${o.status}">${o.status}</span>
         </div>
         <div class="hint" style="margin-top:4px;">${new Date(o.createdAt).toLocaleString('es-PY')} · ${o.items.length} producto${o.items.length===1?'':'s'} · ${money(o.total)}</div>
@@ -3246,6 +3555,9 @@ function viewAdminTienda(){
         ${coverEditorHtml()}
         <div class="form-row"><label>Nombre de tu local</label><input class="field" name="businessName" value="${escapeHtml(CONFIG.businessName)}"></div>
         <div class="form-row"><label>WhatsApp de contacto</label><input class="field" name="whatsapp" type="tel" value="${escapeHtml(CONFIG.whatsapp)}"></div>
+        <div class="form-row"><label>Idioma de tu tienda</label>
+          <select class="field" name="lang">${Object.keys(LANGS).map(k=>`<option value="${k}" ${((CONFIG.lang||'es')===k)?'selected':''}>${LANGS[k]}</option>`).join('')}</select>
+          <p class="hint">Es el idioma con el que tus clientes ven la tienda. Igual pueden cambiarlo desde el botón 🌐 de abajo. El panel de administración siempre está en español. El guaraní es un primer borrador.</p></div>
         <div class="form-row"><label>Slogan (aparece debajo del nombre)</label><input class="field" name="tagline" maxlength="60" placeholder="Ej: El helado más cremoso de la ciudad" value="${escapeHtml(CONFIG.tagline||'')}"></div>
         <div class="form-row"><label>Ubicación del local (link de Google Maps)</label><input class="field" name="mapsLink" type="url" placeholder="https://maps.app.goo.gl/..." value="${escapeHtml(CONFIG.mapsLink||'')}">
           <p class="hint">En Google Maps buscá tu local, tocá "Compartir" y "Copiar link". Pegalo acá y aparece el botón "📍 Ubicación" en la tienda. Dejalo vacío para ocultarlo.</p>
@@ -3284,6 +3596,7 @@ async function submitTienda(ev){
   updated.whatsapp = f.get('whatsapp');
   updated.description = f.get('description');
   updated.tagline = (f.get('tagline')||'').trim();
+  updated.lang = LANGS[f.get('lang')] ? f.get('lang') : 'es';
   { let m=(f.get('mapsLink')||'').trim(); if(m && !/^https?:\/\//i.test(m)) m='https://'+m; updated.mapsLink = m; }
   updated.openMode = f.get('openMode')||'hidden';
   updated.hours = {from: f.get('hoursFrom')||'09:00', to: f.get('hoursTo')||'21:00'};
@@ -4332,7 +4645,7 @@ function admProdRowsHtml(){
           <tr${ADM_SEL.has(p.id)?' class="row-sel"':''}>
             <td style="width:34px;"><input type="checkbox" class="adm-chk" aria-label="Seleccionar ${escapeHtml(p.name)}" ${ADM_SEL.has(p.id)?'checked':''} onchange="admToggle('${p.id}', this.checked)"></td>
             <td>${prodHasPhoto(p)?'':'<span title="Sin foto">🚫📷 </span>'}${escapeHtml(p.name)}</td><td>${money(p.price)}</td>
-            <td><span class="status-pill status-${p.status}">${p.status}</span>${soonP(p)?' <span class="tag">⏳ '+fmtDay(p.availableFrom)+'</span>':''}${(typeof wlCount==='function' && wlCount(p.id))?' <span class="tag">🔔 '+wlCount(p.id)+'</span>':''}</td>
+            <td><span class="status-pill status-${p.status}">${p.status}</span>${soonP(p)?' <span class="tag">'+(preP(p)?'🕒 Preventa ':'⏳ ')+fmtDay(p.availableFrom)+'</span>':''}${(typeof wlCount==='function' && wlCount(p.id))?' <span class="tag">🔔 '+wlCount(p.id)+'</span>':''}</td>
             <td class="hide-sm">${VIEWS[p.id]||0}</td>
             <td><div class="admin-actions">
               <button class="btn btn-outline btn-sm" onclick="navigate('#/admin/producto/${p.id}/editar')">Editar</button>
@@ -4642,11 +4955,12 @@ function viewAdminImportar(){
 function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function fmtDay(s){ const a=String(s||'').split('-'); return a.length===3 ? a[2]+'/'+a[1]+'/'+a[0] : s; }
 function soonP(p){ return !!(p && p.availableFrom && String(p.availableFrom) > todayStr()); }
+function preP(p){ return soonP(p) && p.preorder!==false; }
 function inStockP(p){ return !!p && p.status==='activo' && !soonP(p) && (p.stock==null || Number(p.stock)>0 || isService(p)); }
 function v36ProductFields(f){
   const la = Math.floor(Number(f.get('lowAt'))||0);
   const af = String(f.get('availableFrom')||'').trim();
-  return {lowAt: la>0 ? la : 0, availableFrom: /^\d{4}-\d{2}-\d{2}$/.test(af) ? af : ''};
+  return {lowAt: la>0 ? la : 0, availableFrom: /^\d{4}-\d{2}-\d{2}$/.test(af) ? af : '', preorder: f.get('preorder')==='on'};
 }
 function stockExtraHtml(p){
   p = p || {};
@@ -4656,7 +4970,8 @@ function stockExtraHtml(p){
         <p class="hint">Opcional. Ej: 5 → el cliente ve "¡Últimas unidades!" cuando queden 5 o menos.</p></div>
       <div class="form-row"><label>Disponible desde (opcional)</label>
         <input class="field" type="date" name="availableFrom" value="${escapeHtml(p.availableFrom||'')}">
-        <p class="hint">Si ponés una fecha futura, se muestra "Próximamente" y no se puede comprar hasta ese día. El cliente puede pedir que le avisemos.</p></div>
+        <label style="display:flex; gap:8px; align-items:flex-start; margin-top:8px; font-weight:600;"><input type="checkbox" name="preorder" ${p.preorder===false?'':'checked'} style="margin-top:3px;"> <span>Permitir comprar ya (preventa)</span></label>
+        <p class="hint">Si ponés una fecha futura y dejás la preventa activada, el cliente puede comprar ahora y vos cobrás por adelantado. Los productos se entregan desde esa fecha. Si desactivás la preventa, se muestra "Próximamente" y no se puede comprar hasta ese día.</p></div>
     </div>`;
 }
 
@@ -5113,7 +5428,7 @@ function trackLoadOnce(){
    - Sin ese parámetro se muestra la página de la plataforma (crear tienda,
      mis tiendas y el panel del administrador general).
    ========================================================================= */
-const APP_VERSION = 'v46'; const APP_VERSION_FULL = 'v46 · 15/12/2026 02:23';
+const APP_VERSION = 'v49'; const APP_VERSION_FULL = 'v49 · 16/12/2026 10:23';
 function appVerHtml(){ return `<div style="opacity:.55; font-size:11px; margin-top:4px;">Versión ${APP_VERSION_FULL}</div>`; }
 const FEATURE_DEFS = [
   ['banner','📢 Banner de publicidad'],['welcome','👋 Pantalla de bienvenida'],
@@ -5218,8 +5533,7 @@ function platHeader(){
           <button class="out" onclick="platMenuClose(); platLogout()"><span>↩️</span> Cerrar sesión</button>
         </div>
       </div>` : `
-      <button class="ph-link" onclick="googleLogin('platform')">Entrar</button>
-      <button class="ph-cta" onclick="startCreate()">Crear tienda</button>`;
+      <button class="ph-link" onclick="googleLogin('platform')">Entrar</button>`;
   return `<header class="ph"><div class="ph-in">
     <a class="ph-brand" href="#" onclick="navigate('#/'); return false;">${mark}<span class="ph-name">${escapeHtml(PLATFORM.name)}</span><span class="ph-ver">${APP_VERSION}</span></a>
     <div class="ph-right">${right}</div>
@@ -5696,7 +6010,7 @@ function platformAfterRender(parts){
    ========================================================================= */
 function render(){
   checkAdminFromUrl();
-  stopBanner(); stopPgs(); coverStop();
+  stopBanner(); sqStopAll(); stopPgs(); coverStop();
   { const lb = document.getElementById('lb-back'); if(lb) lb.remove(); }
   const {parts, query} = parseHash();
   const root = document.getElementById('app');
@@ -5704,6 +6018,7 @@ function render(){
 
   if(!STORE){ root.innerHTML = renderPlatform(parts, query); platformAfterRender(parts); window.scrollTo(0,0); return; }
   if(!CONFIG){ root.innerHTML = adminSession ? viewSetup() : viewNotReady(); return; }
+  LANG = effectiveLang(); document.documentElement.lang = LANG;
 
   if(parts[0]==='admin') previewMode = false; // salir de la vista previa al entrar a cualquier pantalla de administración
 
@@ -5725,6 +6040,7 @@ function render(){
   else if(parts[0]==='admin' && parts[1]==='pedido' && parts[2]){ html = viewAdminPedidoDetalle(parts[2]); }
   else if(parts[0]==='admin' && parts[1]==='configuracion'){ html = viewAdminConfiguracion(); }
   else if(parts[0]==='admin' && parts[1]==='banners'){ html = viewAdminBanners(); }
+  else if(parts[0]==='admin' && parts[1]==='cuadrados'){ html = viewAdminSq(); }
   else if(parts[0]==='admin' && parts[1]==='productos'){ html = viewAdminProductos(); }
   else if(parts[0]==='admin' && parts[1]==='avisos'){ html = viewAdminAvisos(); }
   else if(parts[0]==='admin' && parts[1]==='metricas'){ html = viewAdminMetricas(); }
@@ -5749,7 +6065,10 @@ function render(){
   if(parts[0]==='admin' && parts[1]==='cuentas' && adminSession && wsOn()){ wsLoadCuentas(); }
   if(parts[0]==='producto' && parts[1] && PRODUCTS[parts[1]]){ const pp = PRODUCTS[parts[1]]; if(pp.gallery==='show') setupPgs(pp.fx||'fade', pp.secs||3); }
   maybeShowWelcome();
+  if(parts[0]!=='admin' && parts[0]!=='vendedor') trApply(root);
   if(document.getElementById('cv')){ cvIdx = 0; coverStart(); }
+  if(parts[0]==='admin' && parts[1]==='cuadrados' && sqForm){ sqRefresh(); }
+  else if(document.querySelector('.bn.sq')){ sqStartAll(SQ.groups, false); }
   if(parts[0]==='admin' && parts[1]==='banners' && bnForm){ bnRefreshAll(); }
   else if(document.getElementById('bn')){ setupBannerOnPage(BANNERS.items, BANNERS.effect, BANNERS.seconds, false); }
   window.scrollTo(0,0);
@@ -5790,11 +6109,6 @@ async function authReturnCheck(){
   return false;
 }
 async function boot(){
-  try{
-    const needsGoogle = /^#\/(registro|admin|plataforma|login|cuenta|mis-tiendas|crear|super)/.test(location.hash) || (window.AUTH_RET && (AUTH_RET.code || AUTH_RET.err));
-    let okIA = false; try{ okIA = sessionStorage.getItem('mt_inapp_ok')==='1'; }catch(e){}
-    if(window.IN_APP && needsGoogle && !okIA && !(window.AUTH_RET && AUTH_RET.code)){ window.__booted = true; document.getElementById('app').innerHTML = inAppCard(); return; }
-  }catch(e){}
   document.getElementById('app').innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100vh;font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:20px;color:#0E7C7B;">🛍️ Cargando...</div>`;
   if(!sb){ document.getElementById('app').innerHTML = '<p style="padding:30px;">No se pudo cargar la conexión. Revisá tu internet y recargá.</p>'; return; }
   if(window.AUTH_RET && (AUTH_RET.code || AUTH_RET.err)){ if(!(await authReturnCheck())) return; }
