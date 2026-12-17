@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>Catalogo_de_ventas_v49_2026-12-16_1023</title>
+<title>Catalogo_de_ventas_v50_2026-12-16_2137</title>
 <link rel="manifest" id="pwa-manifest">
 <meta name="theme-color" content="#F5F6F8">
 <meta name="description" content="Mirá los productos y pedí por WhatsApp.">
@@ -1342,6 +1342,69 @@ async function supRef(id){
   if(v==null) return; const n = v.trim()==='' ? null : Math.max(0, Math.round(Number(v)));
   if(n!==null && isNaN(n)){ toast('Número inválido.'); return; }
   await supUpdateStore(id, {ref_max: n}, 'Cupo de invitaciones actualizado.');
+}
+
+
+/* ===================== v50: cambiar de tienda ===================== */
+async function loadStoreSwitch(){
+  const box = document.getElementById('store-switch'); if(!box || !sb || !AUTH_USER) return;
+  try{
+    const {data, error} = await sb.from('store_members').select('store:stores(id,slug,name,status)').eq('user_id', AUTH_USER.uid);
+    if(error) throw error;
+    const list = (data||[]).map(r=>r.store).filter(Boolean).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+    if(!list.length){ box.innerHTML=''; return; }
+    box.innerHTML = `<div class="form-card" style="margin-bottom:12px; padding:12px;">
+      ${list.length>1 ? `<label style="font-weight:700; display:block; margin-bottom:6px;">🏪 Cambiar de tienda</label>
+      <select class="field" onchange="if(this.value) location.href=this.value">${list.map(s=>`<option value="${storeUrl(s.slug)}#/admin" ${STORE&&s.id===STORE.id?'selected':''}>${escapeHtml(s.name)}${s.status!=='active'?' (en pausa)':''}</option>`).join('')}</select>` : ''}
+      <div style="display:flex; gap:8px; flex-wrap:wrap; ${list.length>1?'margin-top:8px;':''}">
+        <a class="btn btn-outline btn-sm" href="${platformUrl()}#/mis-tiendas">🏪 Mis tiendas</a>
+        <a class="btn btn-outline btn-sm" href="${platformUrl()}#/mis-tiendas">➕ Crear otra tienda</a></div></div>`;
+  }catch(e){ console.error(e); box.innerHTML=''; }
+}
+/* ----- administrador general: límites de tiendas y WhatsApp repetidos ----- */
+function supLimitsHtml(){
+  const c = PLATFORM.store_limits || {};
+  return `<div class="form-card" style="margin-top:14px;"><h3 style="margin-top:0;">🏪 Límite de tiendas por cuenta</h3>
+    <p class="hint">Es el mismo número para todos los planes. Cada tienda igual tiene su propio plan y sus propios límites. Las tiendas que ya existen no se tocan; solo se frena la creación de nuevas.</p>
+    <div class="form-row"><label>Tiendas por cuenta (máximo)</label><input class="field" id="sl-max" type="number" min="1" value="${Number(c.max_per_account)||3}"></div>
+    <div class="form-row"><label>De esas, cuántas pueden ser gratis</label><input class="field" id="sl-free" type="number" min="0" value="${c.max_free_per_account==null?1:Number(c.max_free_per_account)}"></div>
+    <button class="btn btn-mango btn-block" onclick="supSaveLimits(this)">Guardar límites</button>
+    <p class="hint">Para dar más cupo a una cuenta en particular, usá el botón «🏪 Cupo de tiendas» en su tienda.</p>
+    <h4 style="margin:14px 0 6px;">📞 WhatsApp repetidos entre cuentas</h4><div id="sup-phones"><p class="hint">Cargando...</p></div></div>`;
+}
+async function supSaveLimits(btn){
+  btn.disabled = true;
+  try{
+    const v = {max_per_account: Math.max(1, Math.round(Number(document.getElementById('sl-max').value)||3)), max_free_per_account: Math.max(0, Math.round(Number(document.getElementById('sl-free').value)||0))};
+    const {error} = await sb.from('platform_settings').upsert({key:'store_limits', value:v}, {onConflict:'key'});
+    if(error){ toast(error.message||'No se pudo guardar.'); return; }
+    PLATFORM.store_limits = v; toast('Límites guardados.');
+  }finally{ btn.disabled = false; }
+}
+async function supLoadPhones(){
+  const box = document.getElementById('sup-phones'); if(!box) return;
+  try{
+    const {data, error} = await sb.rpc('admin_phone_conflicts'); if(error) throw error;
+    box.innerHTML = (data||[]).map(r=>`<div class="cart-item" style="display:block;"><b>${escapeHtml(r.phone)}</b> ${r.allowed?'<span class="tag">permitido</span>':''}
+      ${(r.stores||[]).map(s=>`<div class="hint">${escapeHtml(s.slug)} · ${escapeHtml(s.email||'')}</div>`).join('')}
+      <button class="btn btn-outline btn-sm" style="margin-top:6px;" onclick="supPhoneAllow('${escapeHtml(r.phone)}', ${r.allowed?'true':'false'})">${r.allowed?'Quitar permiso':'Permitir este número'}</button></div>`).join('') || '<p class="hint">No hay números repetidos entre cuentas distintas.</p>';
+  }catch(e){ box.innerHTML = '<p class="hint">No se pudo cargar.</p>'; }
+}
+async function supPhoneAllow(phone, remove){
+  if(typeof phone !== 'string' || !phone){ phone = prompt('Número de WhatsApp que se puede usar en más de una cuenta (ej: 981123456):', '') || ''; if(!phone.trim()) return; }
+  const {error} = await sb.rpc('admin_phone_allow', {p_phone: phone, p_note: '', p_remove: !!remove});
+  if(error){ toast(error.message||'No se pudo.'); return; }
+  toast(remove?'Permiso quitado.':'Número permitido.'); supLoadPhones();
+}
+async function supLimits(id){
+  const s = supFind(id); if(!s || !s.owner_id){ toast('Esta tienda no tiene dueña.'); return; }
+  const {data, error} = await sb.rpc('admin_account_limits', {p_owner: s.owner_id}); if(error){ toast(error.message||'No se pudo.'); return; }
+  const v = prompt(`Cupo de tiendas de ${s.owner_email||'esta cuenta'}.\nAhora: ${data.max_total} tiendas, ${data.max_free} gratis (${data.custom?'personalizado':'general'}).\nEscribí: máximo,gratis  (ejemplo: 5,2). Dejá vacío para volver al general.`, data.custom ? data.max_total+','+data.max_free : '');
+  if(v==null) return;
+  let a = null, b = null;
+  if(v.trim()!==''){ const p = v.split(',').map(x=>Math.round(Number(x.trim()))); a = p[0]; b = p[1]; if(p.length!==2 || isNaN(a) || isNaN(b) || a<0 || b<0){ toast('Escribí dos números separados por coma, ej: 5,2'); return; } }
+  const r = await sb.rpc('admin_set_account_limits', {p_owner: s.owner_id, p_max: a, p_free: b, p_note: ''});
+  toast(r.error ? (r.error.message||'No se pudo.') : 'Cupo de tiendas actualizado.');
 }
 
 /* ===================== v47: idiomas por tienda ===================== */
@@ -3243,6 +3306,7 @@ function viewAdmin(){
   ${renderHeader()}
   <div class="container section">
     <div class="section-head"><h2>🛠️ Panel de administración</h2><span class="hint" style="margin:0;">Versión ${APP_VERSION_FULL}</span></div>
+    <div id="store-switch"></div>
     ${planExpired() ? `<div class="form-card" style="border:2px solid var(--coral,#e5533d); margin-bottom:12px;"><strong>⚠️ Tu plan venció.</strong> Tu tienda sigue activa con los límites del plan gratuito. <a href="#/admin/plan">Ver planes</a></div>` : ''}
     <div class="stat-grid">
       <div class="stat-card click" onclick="navigate('#/admin/productos')"><div class="n">${items.length}</div><div class="l">📦 Productos</div></div>
@@ -3258,6 +3322,7 @@ function viewAdmin(){
       <button class="act-tile" onclick="navigate('#/admin/metricas')"><span class="ic">📈</span>Métricas de ventas</button>
       <button class="act-tile" onclick="navigate('#/admin/importar')"><span class="ic">💾</span>Backup e importar (Excel)</button>
       <button class="act-tile" onclick="navigate('#/admin/tienda')"><span class="ic">✏️</span>Editar mi tienda</button>
+      <button class="act-tile" onclick="location.href=platformUrl()+'#/mis-tiendas'"><span class="ic">🏪</span>Mis tiendas</button>
       <button class="act-tile" onclick="navigate('#/admin/configuracion')"><span class="ic">⚙️</span>Envíos y cupones</button>
       <button class="act-tile" onclick="navigate('#/admin/banners')"><span class="ic">📢</span>Banner de publicidad${feat('banner')?'':' 🔒'}</button>
       <button class="act-tile" onclick="navigate('#/admin/cuadrados')"><span class="ic">🟦</span>Banners cuadrados${feat('banner')?'':' 🔒'}</button>
@@ -5428,7 +5493,7 @@ function trackLoadOnce(){
    - Sin ese parámetro se muestra la página de la plataforma (crear tienda,
      mis tiendas y el panel del administrador general).
    ========================================================================= */
-const APP_VERSION = 'v49'; const APP_VERSION_FULL = 'v49 · 16/12/2026 10:23';
+const APP_VERSION = 'v50'; const APP_VERSION_FULL = 'v50 · 16/12/2026 21:37';
 function appVerHtml(){ return `<div style="opacity:.55; font-size:11px; margin-top:4px;">Versión ${APP_VERSION_FULL}</div>`; }
 const FEATURE_DEFS = [
   ['banner','📢 Banner de publicidad'],['welcome','👋 Pantalla de bienvenida'],
@@ -5458,7 +5523,7 @@ function slugify(s){ return String(s||'').toLowerCase().normalize('NFD').replace
 async function loadPlatform(){
   try{
     const [a,b] = await Promise.all([ sb.from('platform_settings').select('key,value'), sb.from('plans').select('*').order('sort') ]);
-    (a.data||[]).forEach(r=>{ if(r.key==='referrals') PLATFORM.referrals = r.value||{}; if(r.key==='brand') Object.assign(PLATFORM, r.value||{}); if(r.key==='terms'){ PLATFORM.terms = (r.value&&r.value.text)||''; PLATFORM.refunds = (r.value&&r.value.refunds)||''; } });
+    (a.data||[]).forEach(r=>{ if(r.key==='referrals') PLATFORM.referrals = r.value||{}; if(r.key==='store_limits') PLATFORM.store_limits = r.value||{}; if(r.key==='brand') Object.assign(PLATFORM, r.value||{}); if(r.key==='terms'){ PLATFORM.terms = (r.value&&r.value.text)||''; PLATFORM.refunds = (r.value&&r.value.refunds)||''; } });
     const all = b.data || [];
     PUBLIC_PLANS = all.filter(p=>p.is_active && p.is_public);
     PLAN_FREE = all.find(p=>p.slug==='semilla') || null;
@@ -5644,22 +5709,42 @@ let MY_STORES = null;
 function viewMisTiendas(){
   if(!AUTH_USER){ return viewCrear(); }
   return `${platHeader()}<div class="container section"><div class="section-head"><h2>Mis tiendas</h2></div>
+    <div id="my-limits"></div>
     <div id="my-stores">Cargando...</div>
-    <button class="btn btn-mango btn-block" style="margin-top:14px;" onclick="navigate('#/crear')">➕ Crear otra tienda</button></div>${platFooter()}`;
+    <button class="btn btn-mango btn-block" style="margin-top:14px;" onclick="tryCreateAnother()">➕ Crear otra tienda</button></div>${platFooter()}`;
+}
+function limitMsg(l){
+  if(!l || l.admin) return '';
+  if(l.total >= l.max_total) return `Llegaste al máximo de ${l.max_total} tiendas por cuenta.`;
+  if(l.free >= l.max_free) return `Ya tenés ${l.free} tienda${l.free===1?'':'s'} gratis. Pasá una a un plan pago para poder crear otra.`;
+  return '';
+}
+async function tryCreateAnother(){
+  try{
+    const {data} = await sb.rpc('my_store_limits');
+    const m = limitMsg(data); if(m){ toast(m); return; }
+  }catch(e){ console.error(e); }
+  navigate('#/crear');
 }
 async function loadMyStores(){
   const box = document.getElementById('my-stores'); if(!box) return;
-  const {data, error} = await sb.from('store_members').select('role, store:stores(id,slug,name,status)').eq('user_id', AUTH_USER.uid);
+  let r = await sb.from('store_members').select('role, store:stores(id,slug,name,status,plan:plans(name,emoji,price_monthly))').eq('user_id', AUTH_USER.uid);
+  if(r.error){ r = await sb.from('store_members').select('role, store:stores(id,slug,name,status)').eq('user_id', AUTH_USER.uid); }
+  const {data, error} = r;
   if(error){ box.innerHTML = '<p class="hint">No se pudo cargar.</p>'; return; }
-  const list = (data||[]).filter(r=>r.store);
+  const list = (data||[]).filter(x=>x.store);
   box.innerHTML = list.length ? list.map(r=>`<div class="cart-item" style="display:block;">
-      <strong>${escapeHtml(r.store.name)}</strong> <span class="tag">${r.store.status==='active'?'Activa':'En pausa'}</span>
+      <strong>${escapeHtml(r.store.name)}</strong> <span class="tag">${r.store.status==='active'?'Activa':'En pausa'}</span>${r.store.plan?` <span class="tag">${escapeHtml((r.store.plan.emoji||'')+' '+r.store.plan.name)}</span>`:''}
       <div class="hint">${escapeHtml(storeUrl(r.store.slug))}</div>
       <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
         <a class="btn btn-outline btn-sm" href="${storeUrl(r.store.slug)}#/" >👁️ Ver tienda</a>
         <a class="btn btn-mango btn-sm" href="${storeUrl(r.store.slug)}#/admin">🛠️ Administrar</a>
         <button class="btn btn-outline btn-sm" onclick="copyText('${storeUrl(r.store.slug)}')">Copiar link</button>
       </div></div>`).join('') : emptyState('🏪','Todavía no tenés tiendas.');
+  try{
+    const {data: l} = await sb.rpc('my_store_limits'); const lim = document.getElementById('my-limits');
+    if(lim && l && !l.admin) lim.innerHTML = `<p class="hint" style="margin:0 0 10px;">Tenés <b>${l.total}</b> de <b>${l.max_total}</b> tiendas (${l.free} gratis de ${l.max_free} permitida${l.max_free===1?'':'s'}). Cada tienda tiene su propio plan y sus propios límites.</p>`;
+  }catch(e){}
 }
 function legalLine(){
   const b = [PLATFORM.legal_name, PLATFORM.legal_ruc ? 'RUC/CI '+PLATFORM.legal_ruc : '', PLATFORM.legal_address, PLATFORM.legal_email].filter(Boolean).map(escapeHtml);
@@ -5810,6 +5895,7 @@ function supRenderStoresList(){
         <button class="btn btn-outline btn-sm" onclick="supOverrides('${s.id}')">🔧 Ajustes</button>
         <button class="btn btn-outline btn-sm" onclick="supMembers('${s.id}')">👥 Admins</button>
         <button class="btn btn-outline btn-sm" onclick="supRef('${s.id}')">🎟️ Invitaciones</button>
+        <button class="btn btn-outline btn-sm" onclick="supLimits('${s.id}')">🏪 Cupo de tiendas</button>
         ${s.status!=='active' ? `<button class="btn btn-outline btn-sm" onclick="supStatus('${s.id}','active')">▶️ Activar</button>` : `<button class="btn btn-outline btn-sm" onclick="supStatus('${s.id}','paused')">⏸️ Pausar</button>`}
         ${s.status!=='banned' ? `<button class="btn btn-danger btn-sm" onclick="supStatus('${s.id}','banned')">⛔ Bloquear</button>` : ''}
       </div></div>`;
@@ -5975,6 +6061,7 @@ function supRenderSettings(){
       <p class="hint">Conviene que un abogado revise los términos y la privacidad antes de cobrar a mucha gente.</p></div>
     <div class="form-row"><label>Política de reembolsos (si lo dejás vacío se usa un texto básico)</label><textarea class="field" id="ps-refunds" style="min-height:110px;">${escapeHtml(PLATFORM.refunds||'')}</textarea></div>
     <button class="btn btn-mango btn-block" onclick="supSaveSettings(this)">Guardar ajustes</button></div>`;
+  box.insertAdjacentHTML('beforeend', supLimitsHtml()); supLoadPhones();
   supRefSettingsHtml().then(x=>{ box.insertAdjacentHTML('beforeend', x); supLoadRefs(); });
 }
 async function supSaveSettings(btn){
@@ -6067,6 +6154,7 @@ function render(){
   maybeShowWelcome();
   if(parts[0]!=='admin' && parts[0]!=='vendedor') trApply(root);
   if(document.getElementById('cv')){ cvIdx = 0; coverStart(); }
+  if(parts[0]==='admin' && !parts[1] && adminSession) loadStoreSwitch();
   if(parts[0]==='admin' && parts[1]==='cuadrados' && sqForm){ sqRefresh(); }
   else if(document.querySelector('.bn.sq')){ sqStartAll(SQ.groups, false); }
   if(parts[0]==='admin' && parts[1]==='banners' && bnForm){ bnRefreshAll(); }
