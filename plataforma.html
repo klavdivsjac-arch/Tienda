@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>Catalogo_de_ventas_v50_2026-12-16_2137</title>
+<title>Catalogo_de_ventas_v51_2026-12-16_2157</title>
 <link rel="manifest" id="pwa-manifest">
 <meta name="theme-color" content="#F5F6F8">
 <meta name="description" content="Mirá los productos y pedí por WhatsApp.">
@@ -129,6 +129,7 @@ body.no-scroll-page{overflow:hidden; height:100dvh; padding-bottom:0;}
 .pd-flexcontent{flex:1 1 auto; min-height:0; display:flex; flex-direction:column; padding:8px 16px 10px; overflow:hidden;}
 .pd-flex-gallery{flex:1 1 auto; min-height:70px; border-radius:var(--r-l); overflow:hidden; background:var(--paper-2); margin:0 18px 6px; display:flex; align-items:center; justify-content:center;}
 .pd-flex-gallery img{max-width:100%; max-height:100%; width:auto; height:auto; object-fit:contain;}
+.pd-flex-gallery.vert{min-height:340px; background:var(--paper-2);}
 .pd-flex-gallery.pano{flex:0 0 auto; aspect-ratio:3/1; min-height:0; width:auto;}
 .pd-flex-gallery.pano img{width:100%; height:100%; max-width:none; max-height:none; object-fit:cover;}
 
@@ -2046,7 +2047,7 @@ function isLowStock(p){
 }
 
 /* ---------------- galerías de fotos del producto ---------------- */
-const GALLERY_TYPES = [['classic','🖼️ Clásica (foto grande panorámica y miniaturas)'],['collage','🧩 Collage (todas las fotos juntas)'],['show','🎞️ Presentación automática (una foto con transiciones)'],['swipe','👉 Deslizable (pasás las fotos con el dedo)']];
+const GALLERY_TYPES = [['classic','🖼️ Clásica (foto grande panorámica y miniaturas)'],['vertical','📱 Vertical (foto alta, se ve completa)'],['collage','🧩 Collage (todas las fotos juntas)'],['show','🎞️ Presentación automática (una foto con transiciones)'],['swipe','👉 Deslizable (pasás las fotos con el dedo)']];
 const COLLAGE_LAYOUTS = [['mosaic','Mosaico (una grande y varias chicas)'],['hero','Destacada arriba (una grande y una fila debajo)'],['side','Destacada a la izquierda (columna a la derecha)'],['grid','Cuadrícula pareja']];
 const MOSAIC = {
   2:[[1,3,1,5],[3,5,1,5]], 3:[[1,3,1,5],[3,5,1,3],[3,5,3,5]], 4:[[1,3,1,3],[3,5,1,3],[1,3,3,5],[3,5,3,5]],
@@ -2117,14 +2118,14 @@ function setupPgs(fx, secs){
   el.addEventListener('touchend', e=>{ if(x0===null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if(Math.abs(dx)>40){ window.__pgsMoved = true; setTimeout(()=>{window.__pgsMoved=false;},300); pgsGo(pgsIdx + (dx<0?1:-1)); } }, {passive:true});
 }
 function productGalleryHtml(p, images, idx){
-  let mode = (images.length>1 && p.gallery) ? p.gallery : 'classic';
+  let mode = p.gallery==='vertical' ? 'vertical' : ((images.length>1 && p.gallery) ? p.gallery : 'classic');
   if((mode==='collage'||mode==='swipe') && !feat('gallery_collage')) mode = 'classic';
   if(mode==='show' && !feat('gallery_slideshow')) mode = 'classic';
   window.__lbImgs = images; window.__a11yName = p.name || '';
   if(mode==='collage') return pgCollageHtml(images, p.collageLayout||'mosaic');
   if(mode==='show') return pgShowHtml(images, p.fx||'fade');
   if(mode==='swipe') return pgSwipeHtml(images);
-  return `<div class="pd-flex-gallery ${isService(p)?'':'pano'}" ${images.length>1?`ontouchstart="window.__gx=event.touches[0].clientX" ontouchend="galSwipe(event, ${images.length})"`:''}><img src="${images[idx]||images[0]}" alt="${escapeHtml(p.name)}" onclick="openLightbox(${idx})" style="cursor:zoom-in;"></div>
+  return `<div class="pd-flex-gallery ${(isService(p)||mode==='vertical')?(mode==='vertical'?'vert':''):'pano'}" ${images.length>1?`ontouchstart="window.__gx=event.touches[0].clientX" ontouchend="galSwipe(event, ${images.length})"`:''}><img src="${images[idx]||images[0]}" alt="${escapeHtml(p.name)}" onclick="openLightbox(${idx})" style="cursor:zoom-in;"></div>
       ${images.length>1?`<div class="pd-thumbs" style="padding:0 18px; margin:4px 0 2px; flex:0 0 auto;">${images.map((im,i)=>`<img src="${im}" class="${i===idx?'active':''}" onclick="window.__pdIdx=${i}; render()" style="width:32px;height:32px;">`).join('')}</div>`:''}`;
 }
 /* visor a pantalla completa */
@@ -2470,9 +2471,13 @@ async function googleLogin(kind){
 async function customerGoogle(btn){ if(btn) btn.disabled = true; await googleLogin('customer'); if(btn) setTimeout(()=>{ btn.disabled = false; }, 4000); }
 async function adminGoogle(btn){ if(btn) btn.disabled = true; await googleLogin('admin'); if(btn) setTimeout(()=>{ btn.disabled = false; }, 4000); }
 async function logout(){
+  const wasStaff = !!(adminSession || sellerSession || ROLE.member || ROLE.platform);
   try{ if(sb) await sb.auth.signOut(); }catch(e){ console.error(e); }
+  try{ sessionStorage.removeItem('mt_auto'); }catch(e){}
   await syncAuth(null);
-  previewMode = false; toast('Sesión cerrada.'); navigate('#/');
+  previewMode = false;
+  if(wasStaff){ location.href = platformUrl() + '#/salida'; return; }
+  toast('Sesión cerrada.'); navigate('#/');
 }
 function initAuth(){
   return new Promise(res=>{
@@ -3727,9 +3732,9 @@ function viewAdminPublicar(editId){
           <div style="display:flex; gap:8px;"><input class="field" id="img-url-input" placeholder="https://..."><button type="button" class="btn btn-outline btn-sm" onclick="addImgUrl()">Agregar</button></div>
         </div>
         <div class="form-row">
-          <label>Cómo se muestran las fotos (si hay más de una)</label>
+          <label>Cómo se muestran las fotos en la página del producto</label>
           <select class="field" name="gallery" onchange="onGalleryChange(this.value)">
-            ${GALLERY_TYPES.map(g=>{ const ok = g[0]==='classic' || (g[0]==='show' ? feat('gallery_slideshow') : feat('gallery_collage')); return `<option value="${g[0]}" ${ok?'':'disabled'} ${(editing?.gallery||'classic')===g[0]?'selected':''}>${ok?'':'🔒 '}${g[1]}${ok?'':' (plan superior)'}</option>`; }).join('')}
+            ${GALLERY_TYPES.map(g=>{ const ok = g[0]==='classic' || g[0]==='vertical' || (g[0]==='show' ? feat('gallery_slideshow') : feat('gallery_collage')); return `<option value="${g[0]}" ${ok?'':'disabled'} ${(editing?.gallery||'classic')===g[0]?'selected':''}>${ok?'':'🔒 '}${g[1]}${ok?'':' (plan superior)'}</option>`; }).join('')}
           </select>
           <div id="gal-collage" style="margin-top:8px; display:${editing?.gallery==='collage'?'block':'none'};">
             <label class="hint" style="display:block; margin-bottom:4px;">Tipo de collage</label>
@@ -5493,7 +5498,7 @@ function trackLoadOnce(){
    - Sin ese parámetro se muestra la página de la plataforma (crear tienda,
      mis tiendas y el panel del administrador general).
    ========================================================================= */
-const APP_VERSION = 'v50'; const APP_VERSION_FULL = 'v50 · 16/12/2026 21:37';
+const APP_VERSION = 'v51'; const APP_VERSION_FULL = 'v51 · 16/12/2026 21:57';
 function appVerHtml(){ return `<div style="opacity:.55; font-size:11px; margin-top:4px;">Versión ${APP_VERSION_FULL}</div>`; }
 const FEATURE_DEFS = [
   ['banner','📢 Banner de publicidad'],['welcome','👋 Pantalla de bienvenida'],
@@ -5608,7 +5613,7 @@ function platMenuToggle(ev){ if(ev) ev.stopPropagation(); const p = document.get
 function platMenuClose(){ const p = document.getElementById('ph-pop'); if(p) p.classList.remove('open'); }
 function platMenuGo(h){ platMenuClose(); navigate(h); }
 document.addEventListener('click', e=>{ if(!e.target.closest || !e.target.closest('.ph-menu')) platMenuClose(); });
-async function platLogout(){ try{ await sb.auth.signOut(); }catch(e){} await syncAuth(null); toast('Sesión cerrada.'); navigate('#/'); }
+async function platLogout(){ try{ await sb.auth.signOut(); }catch(e){} try{ sessionStorage.removeItem('mt_auto'); }catch(e){} await syncAuth(null); navigate('#/salida'); }
 function platFooter(){
   const wa = PLATFORM.contact_whatsapp ? ` · <a href="${waLink(PLATFORM.contact_whatsapp,'Hola, tengo una consulta sobre '+PLATFORM.name)}" target="_blank" rel="noopener">Contacto</a>` : '';
   return `<div style="text-align:center; padding:26px 16px 36px; color:var(--ink-soft); font-size:12.5px;">
@@ -5706,6 +5711,15 @@ async function createStore(btn){
   }finally{ btn.disabled = false; }
 }
 let MY_STORES = null;
+function viewSalida(){
+  if(AUTH_USER) return viewMisTiendas();
+  return `${platHeader()}<div class="container section"><div class="form-card" style="max-width:520px; margin:0 auto; text-align:center;">
+    <div style="font-size:42px;">👋</div><h2 style="margin:6px 0;">Cerraste sesión</h2>
+    <p class="hint" style="margin-bottom:14px;">¿Querés volver a entrar?</p>
+    <button class="btn btn-primary btn-block" onclick="googleLogin('platform')">${GOOGLE_G} Volver a entrar con Google</button>
+    <button class="btn btn-outline btn-block" style="margin-top:10px;" onclick="navigate('#/')">Ir al inicio</button>
+  </div></div>${platFooter()}`;
+}
 function viewMisTiendas(){
   if(!AUTH_USER){ return viewCrear(); }
   return `${platHeader()}<div class="container section"><div class="section-head"><h2>Mis tiendas</h2></div>
@@ -5824,7 +5838,7 @@ function viewSuper(tab){
   tab = tab || 'tiendas';
   const tabs = [['tiendas','🏪 Tiendas'],['planes','💎 Planes'],['pagos','💰 Pagos'],['uso','📊 Uso'],['denuncias','🚩 Denuncias'],['ajustes','⚙️ Ajustes']];
   return `${platHeader()}<div class="container section">
-    <div class="section-head"><h2>🏢 Administrador general</h2></div>
+    <div class="section-head"><h2>🏢 Administrador general</h2><span style="display:flex; gap:6px;"><button class="btn btn-mango btn-sm" onclick="navigate('#/crear')">➕ Crear tienda</button><button class="btn btn-outline btn-sm" onclick="navigate('#/mis-tiendas')">🏪 Mis tiendas</button></span></div>
     <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;">${tabs.map(([k,l])=>`<button class="btn ${tab===k?'btn-mango':'btn-outline'} btn-sm" onclick="navigate('#/super/${k}')">${l}</button>`).join('')}</div>
     <div id="sup-body">Cargando...</div></div>`;
 }
@@ -6080,13 +6094,27 @@ function renderPlatform(parts, query){
   const p0 = parts[0] || '';
   if(p0==='crear') return viewCrear();
   if(p0==='mis-tiendas') return viewMisTiendas();
+  if(p0==='salida') return viewSalida();
   if(p0==='super') return viewSuper(parts[1]);
   if(p0==='terminos') return viewLegal('terminos');
   if(p0==='privacidad') return viewLegal('privacidad');
   if(p0==='reembolsos') return viewLegal('reembolsos');
   return viewPlatLanding();
 }
+function isStandaloneApp(){ try{ return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; }catch(e){ return false; } }
+async function autoOpenMyStores(){
+  try{
+    if(sessionStorage.getItem('mt_auto')) return; sessionStorage.setItem('mt_auto','1');
+    if(ROLE.platform){ navigate('#/super'); return; }
+    const {data, error} = await sb.from('store_members').select('store:stores(slug,status)').eq('user_id', AUTH_USER.uid);
+    if(error) return;
+    const list = (data||[]).map(r=>r.store).filter(Boolean);
+    if(list.length===1){ location.replace(storeUrl(list[0].slug) + '#/admin'); }
+    else if(list.length>1){ navigate('#/mis-tiendas'); }
+  }catch(e){ console.error(e); }
+}
 function platformAfterRender(parts){
+  if(!parts[0] && AUTH_USER && isStandaloneApp()) autoOpenMyStores();
   if(parts[0]==='mis-tiendas' && AUTH_USER) loadMyStores();
   if(parts[0]==='super' && ROLE.platform) superLoad(parts[1]||'tiendas');
   if(parts[0]==='crear'){ crSlugTouched = false; }
