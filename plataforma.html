@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>Catalogo_de_ventas_v51_2026-12-16_2157</title>
+<title>Catalogo_de_ventas_v54_2026-12-18_1131</title>
 <link rel="manifest" id="pwa-manifest">
 <meta name="theme-color" content="#F5F6F8">
 <meta name="description" content="Mirá los productos y pedí por WhatsApp.">
@@ -263,6 +263,9 @@ table.admin-table th{background:var(--paper-2); font-size:11.5px; text-transform
 .item-unavailable{background:var(--coral-tint); border:1px solid #E8B8AC; border-radius:10px; padding:10px; margin-top:6px; font-size:13px; color:#8A2A1C;}
 .wa-float{position:fixed; bottom:calc(82px + env(safe-area-inset-bottom)); left:16px; width:58px; height:58px; border-radius:50%; background:var(--whatsapp); color:#fff; display:flex; align-items:center; justify-content:center; font-size:28px; box-shadow:var(--shadow-lift); z-index:60;}
 .preview-exit{position:fixed; top:14px; right:14px; z-index:70; background:var(--ink); color:#fff; border:none; border-radius:999px; padding:9px 14px; font-size:12.5px; font-weight:700; box-shadow:var(--shadow-lift); cursor:pointer; display:flex; align-items:center; gap:6px;}
+.sw-bar{height:8px; background:#eadfc9; border-radius:99px; overflow:hidden; max-width:520px; margin:0 auto;}
+#sw-fill{height:100%; width:33%; background:var(--mango,#f2a516); transition:width .3s;}
+.wz-card{max-width:560px; margin:0 auto;}
 /* ---- banner publicitario ---- */
 .bn.sq{aspect-ratio:1/1; border-radius:26px; margin:0; box-shadow:0 4px 14px rgba(0,0,0,.12);}
 .sq-wrap{grid-column:1/-1; display:flex; justify-content:center; margin:2px 0;}
@@ -1408,6 +1411,291 @@ async function supLimits(id){
   toast(r.error ? (r.error.message||'No se pudo.') : 'Cupo de tiendas actualizado.');
 }
 
+
+/* ===================== v52: eliminar tienda / cuenta (30 días de gracia) ===================== */
+function askDanger(title, bodyHtml, expected, okText){
+  return new Promise(res=>{
+    const old = document.getElementById('dg-back'); if(old) old.remove();
+    const el = document.createElement('div'); el.id = 'dg-back';
+    el.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:400; display:flex; align-items:center; justify-content:center; padding:16px;';
+    el.innerHTML = `<div style="background:#fff; color:#222; border-radius:18px; max-width:420px; width:100%; padding:18px; max-height:90vh; overflow:auto;">
+      <h3 style="margin:0 0 8px;">${title}</h3>${bodyHtml}
+      <input class="field" id="dg-in" placeholder="${escapeHtml(expected)}" autocomplete="off" style="margin-top:10px;">
+      <div style="display:flex; gap:8px; margin-top:12px;"><button type="button" class="btn btn-outline" style="flex:1;" id="dg-no">Cancelar</button><button type="button" class="btn btn-danger" style="flex:1;" id="dg-ok" disabled>${okText}</button></div></div>`;
+    document.body.appendChild(el);
+    const inp = el.querySelector('#dg-in'), ok = el.querySelector('#dg-ok');
+    inp.oninput = ()=>{ ok.disabled = inp.value.trim().toLowerCase() !== String(expected).trim().toLowerCase(); };
+    ok.onclick = ()=>{ const v = inp.value.trim(); el.remove(); res(v); };
+    el.querySelector('#dg-no').onclick = ()=>{ el.remove(); res(null); };
+    setTimeout(()=>inp.focus(), 50);
+  });
+}
+async function deleteMyStore(){
+  if(!STORE) return;
+  const paid = PLAN && Number(PLAN.price_monthly)>0 && !planExpired();
+  const v = await askDanger('🗑️ Eliminar mi tienda',
+    `<p class="hint">Se ocultan tu catálogo, productos, pedidos y clientas. Tenés <b>30 días</b> para recuperarla desde «Mis tiendas»; después se borra para siempre.${paid?' <b>Tu plan pago vigente se pierde y no hay reembolso automático.</b>':''}</p>
+     <p class="hint">Antes podés bajar un respaldo: <a href="#" onclick="impExport(); return false;">⬇️ tus productos (CSV)</a>.</p>
+     <p class="hint">Para confirmar, escribí el nombre de la tienda:</p>`, STORE.name, 'Eliminar tienda');
+  if(v==null) return;
+  const {error} = await sb.rpc('delete_my_store', {p_store: STORE.id, p_name: v});
+  if(error){ toast(error.message||'No se pudo eliminar.'); return; }
+  toast('Tienda eliminada. Tenés 30 días para recuperarla.');
+  location.href = platformUrl() + '#/mis-tiendas';
+}
+async function deleteMyAccount(){
+  const v = await askDanger('⚠️ Eliminar mi cuenta',
+    `<p class="hint">Se eliminan <b>todas tus tiendas</b> y tu cuenta. Tenés <b>30 días</b> para arrepentirte: si volvés a entrar con Google en ese plazo, podés recuperar todo. Después se borra para siempre.</p>
+     <p class="hint">Para confirmar, escribí <b>ELIMINAR</b>:</p>`, 'ELIMINAR', 'Eliminar mi cuenta');
+  if(v==null) return;
+  const {error} = await sb.rpc('delete_my_account', {p_confirm: v});
+  if(error){ toast(error.message||'No se pudo eliminar.'); return; }
+  try{ await sb.auth.signOut(); }catch(e){}
+  try{ sessionStorage.removeItem('mt_auto'); }catch(e){}
+  location.href = platformUrl() + '#/salida';
+}
+async function restoreStoreById(id){
+  const {error} = await sb.rpc('restore_my_store', {p_store: id});
+  if(error){ toast(error.message||'No se pudo restaurar.'); return; }
+  toast('Tienda recuperada.'); if(STORE && STORE_STATE==='deleted'){ location.reload(); } else { loadMyStores(); }
+}
+async function restoreMyAccount(){
+  const {error} = await sb.rpc('restore_my_account');
+  if(error){ toast(error.message||'No se pudo recuperar.'); return; }
+  toast('Cuenta recuperada.'); loadMyStores();
+}
+function purgeDate(iso){ const d = new Date(iso); d.setDate(d.getDate()+30); return d.toLocaleDateString('es-PY'); }
+function viewStoreDeleted(){
+  const owner = AUTH_USER && STORE && STORE.owner_id === AUTH_USER.uid;
+  return `${platHeader()}<div class="container section"><div class="form-card" style="max-width:520px; margin:0 auto; text-align:center;">
+    <div style="font-size:42px;">🗑️</div><h2 style="margin:6px 0;">Esta tienda fue eliminada</h2>
+    <p class="hint">Se borra para siempre el <b>${purgeDate(STORE.deleted_at)}</b>.</p>
+    ${owner?`<button class="btn btn-mango btn-block" onclick="restoreStoreById('${STORE.id}')">♻️ Recuperar mi tienda</button>`:''}
+    <button class="btn btn-outline btn-block" style="margin-top:10px;" onclick="location.href=platformUrl()+'#/mis-tiendas'">🏪 Mis tiendas</button>
+  </div></div>${platFooter()}`;
+}
+function dangerZoneHtml(){
+  if(!AUTH_USER || !STORE || STORE.owner_id !== AUTH_USER.uid) return '';
+  return `<div class="form-card" style="margin-top:16px; border:1.5px solid #e3b5b0;"><h3 style="margin-top:0; color:#c0392b;">⚠️ Zona de peligro</h3>
+    <p class="hint">Si eliminás algo, tenés 30 días para recuperarlo.</p>
+    <button type="button" class="btn btn-danger btn-block" onclick="deleteMyStore()">🗑️ Eliminar esta tienda</button>
+    <button type="button" class="btn btn-outline btn-block" style="margin-top:8px; color:#c0392b;" onclick="deleteMyAccount()">Eliminar mi cuenta (y todas mis tiendas)</button></div>`;
+}
+/* administrador general */
+async function supDelete(id){
+  const s = supFind(id); if(!s) return;
+  const paid = s.plan && Number(s.plan.price_monthly)>0 && s.paid_until && new Date(s.paid_until).getTime()>Date.now();
+  const v = await askDanger('🗑️ Eliminar tienda', `<p class="hint"><b>${escapeHtml(s.name)}</b> (${escapeHtml(s.owner_email||'')}) queda oculta y se borra en 30 días. Se puede restaurar.${paid?' <b>Ojo: tiene un plan pago vigente.</b>':''}</p><p class="hint">Escribí el nombre para confirmar:</p>`, s.name, 'Eliminar');
+  if(v==null) return;
+  await supUpdateStore(id, {deleted_prev: s.status, status:'paused', deleted_at: new Date().toISOString(), deleted_reason:'admin'}, 'Tienda eliminada (30 días para restaurar).');
+}
+async function supRestore(id){ const s = supFind(id); if(!s) return; await supUpdateStore(id, {status: s.deleted_prev||'active', deleted_at:null, deleted_prev:null, deleted_reason:null}, 'Tienda restaurada.'); }
+async function supHardDelete(id){
+  const s = supFind(id); if(!s) return;
+  const v = await askDanger('💥 Borrar definitivamente', `<p class="hint"><b>${escapeHtml(s.name)}</b>: se borran para siempre sus productos, fotos, pedidos y clientas. <b>No se puede deshacer.</b></p><p class="hint">Escribí BORRAR para confirmar:</p>`, 'BORRAR', 'Borrar ya');
+  if(v==null) return;
+  const {error} = await sb.from('stores').delete().eq('id', id);
+  if(error){ toast(error.message||'No se pudo borrar.'); return; }
+  toast('Tienda borrada.'); await superLoad('tiendas');
+}
+
+
+/* ===================== v53: asistente de tienda (pasos 4 a 7) ===================== */
+function wizState(){ return (CONFIG && CONFIG.wiz) || null; }
+function wizActive(){ const w = wizState(); return !!(w && !w.done && adminSession); }
+async function wizSave(patch){
+  const updated = {...CONFIG, wiz: {...(CONFIG.wiz||{step:4}), ...patch}};
+  const r = await withTimeout(dbSave('config', updated), 8000);
+  if(r==='__timeout__' || r===false) return false;
+  CONFIG = updated; return true;
+}
+async function wizGo(n){ if(await wizSave({step:n})) navigate('#/admin/asistente'); }
+async function wizFinish(){ if(await wizSave({done:true})){ toast('¡Tu tienda está lista! 🎉'); navigate('#/admin'); } }
+async function wizSkipAll(){ if(!confirm('¿Terminar el asistente? Podés configurar todo después desde el panel.')) return; await wizFinish(); }
+function galleryAllowed(g){ return g==='classic' || g==='vertical' || (g==='show' ? feat('gallery_slideshow') : ((g==='collage'||g==='swipe') ? feat('gallery_collage') : false)); }
+function defaultGalleryOk(){ const g = CONFIG && CONFIG.defaultGallery; return (g && galleryAllowed(g)) ? g : 'classic'; }
+function galleryOptionsHtml(sel){ return GALLERY_TYPES.map(g=>{ const ok = galleryAllowed(g[0]); return `<option value="${g[0]}" ${ok?'':'disabled'} ${sel===g[0]?'selected':''}>${ok?'':'🔒 '}${g[1]}${ok?'':' (plan superior)'}</option>`; }).join(''); }
+async function wizSaveGallery(){
+  const sel = document.getElementById('wz-gal'); if(!sel) return;
+  const updated = {...CONFIG, defaultGallery: sel.value};
+  const r = await withTimeout(dbSave('config', updated), 8000); if(r==='__timeout__' || r===false) return;
+  CONFIG = updated; toast('Guardado.');
+  if(wizActive() && (CONFIG.wiz||{}).step===5) wizGo(6);
+}
+async function applyGalleryToAll(){
+  const sel = document.getElementById('dg-gal'); const mode = sel ? sel.value : defaultGalleryOk();
+  if(!galleryAllowed(mode)){ toast('Esa vista no está en tu plan.'); return; }
+  const ids = Object.keys(PRODUCTS); if(!ids.length){ toast('Todavía no tenés productos.'); return; }
+  if(!confirm('¿Cambiar la vista de fotos de tus '+ids.length+' producto(s)?')) return;
+  const ok = await admBulkWrite(ids, p=>({...prodClean(p), gallery: mode, u:Date.now()}), 'Vista cambiada en '+ids.length+' producto(s).');
+  if(ok) ids.forEach(id=>{ PRODUCTS[id].gallery = mode; });
+}
+
+/* v53: aviso de nuevos beneficios al subir de plan */
+function planBenefitsCheck(){
+  try{
+    if(!STORE || !adminSession) return;
+    const p = activePlan(); if(!p) return;
+    const key = 'mt_plan_'+STORE.id; const price = Number(p.price_monthly||0); const id = String(p.slug||p.name||'');
+    let prev = null; try{ prev = JSON.parse(localStorage.getItem(key)||'null'); }catch(e){}
+    try{ localStorage.setItem(key, JSON.stringify({id, price})); }catch(e){}
+    if(!prev || prev.id===id || price<=Number(prev.price||0)) return;
+    const lines = [];
+    LIMIT_DEFS.forEach(d=>{ const v = (p.limits||{})[d[0]]; if(v!=null && Number(v)>0) lines.push(d[1]+': hasta '+v); });
+    FEATURE_DEFS.forEach(d=>{ if(p.features && p.features[d[0]]) lines.push(d[1]); });
+    const back = document.createElement('div'); back.id = 'pb-back';
+    back.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+    back.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:420px;width:100%;max-height:85vh;overflow:auto;padding:20px;"><h2 style="margin-top:0;">🎉 ¡Ahora tenés el plan ${escapeHtml(p.emoji||'')} ${escapeHtml(p.name||'')}!</h2><p class="hint">Estos son tus nuevos beneficios:</p><ul style="padding-left:20px;line-height:1.7;">${lines.map(l=>'<li>'+escapeHtml(l)+'</li>').join('')}</ul><button class="btn btn-mango btn-block" onclick="document.getElementById('pb-back').remove()">¡Genial!</button></div>`;
+    document.body.appendChild(back);
+  }catch(e){ console.error(e); }
+}
+function viewAdminAsistente(){
+  if(!gateAdmin()) return '';
+  const w = wizState();
+  if(!w || w.done){ setTimeout(()=>navigate('#/admin'),0); return ''; }
+  const n = Math.min(7, Math.max(4, Number(w.step)||4));
+  const nProd = Object.keys(PRODUCTS).length;
+  const head = `<div class="sw-bar"><div id="sw-fill" style="width:${Math.round(n/7*100)}%"></div></div><p class="hint" style="text-align:center; margin:6px 0 12px;">Paso ${n} de 7</p>`;
+  const skip = `<button type="button" class="btn btn-outline btn-block" style="margin-top:8px;" onclick="wizGo(${n+1})">Saltar este paso</button>`;
+  let body = '';
+  if(n===4){
+    body = `<h2 style="margin-top:0;">🛍️ Cargá tu primer producto</h2>
+      <p class="hint">Ponele nombre, precio y una foto linda: con foto se vende mucho más.</p>
+      ${nProd ? `<p style="font-weight:700; color:#1e7a3c;">✅ Ya cargaste ${nProd} producto${nProd===1?'':'s'}.</p><button type="button" class="btn btn-mango btn-block" onclick="wizGo(5)">Siguiente →</button><button type="button" class="btn btn-outline btn-block" style="margin-top:8px;" onclick="navigate('#/admin/publicar')">➕ Cargar otro producto</button>`
+              : `<button type="button" class="btn btn-mango btn-block" onclick="navigate('#/admin/publicar')">➕ Cargar mi primer producto</button>${skip}`}`;
+  }else if(n===5){
+    body = `<h2 style="margin-top:0;">📱 ¿Cómo se ven las fotos de tus productos?</h2>
+      <p class="hint">Elegí la vista que usan por defecto tus productos nuevos. Después podés cambiarla cuando quieras (en «Editar mi tienda») o elegir otra en cada producto. <b>Vertical</b> es ideal si tus fotos son altas.</p>
+      <select class="field" id="wz-gal">${galleryOptionsHtml(defaultGalleryOk())}</select>
+      <button type="button" class="btn btn-mango btn-block" style="margin-top:12px;" onclick="wizSaveGallery()">Guardar y seguir →</button>${skip}`;
+  }else if(n===6){
+    body = `<h2 style="margin-top:0;">🚚 ¿Hacés entregas?</h2>
+      <p class="hint">Si entregás a domicilio, cargá tus zonas de entrega con su costo. Si no, tus clientes retiran en tu local y podés seguir.</p>
+      ${feat('delivery_zones') ? `<button type="button" class="btn btn-mango btn-block" onclick="navigate('#/admin/configuracion')">⚙️ Configurar zonas de entrega</button>` : `<p class="hint">Las zonas de entrega están en planes superiores. Por ahora tus clientes retiran en tu local.</p>`}
+      <button type="button" class="btn btn-outline btn-block" style="margin-top:8px;" onclick="wizGo(7)">${feat('delivery_zones')?'Ya está / seguir →':'Seguir →'}</button>`;
+  }else{
+    const free = !(PLAN && Number(PLAN.price_monthly)>0);
+    body = `<h2 style="margin-top:0;">👀 ¡Mirá cómo quedó tu catálogo!</h2>
+      <p class="hint">Así lo van a ver tus clientes. Si algo no te gusta, lo cambiás desde el panel.</p>
+      <button type="button" class="btn btn-mango btn-block" onclick="previewMode=true; navigate('#/');">👁️ Ver mi catálogo como cliente</button>
+      <button type="button" class="btn btn-outline btn-block" style="margin-top:8px;" onclick="navigate('#/admin/bienvenida')">🔗 Mi link y mi código QR</button>
+      ${free ? `<div class="form-card" style="margin-top:14px; background:#fff8e6;"><strong>💎 Estás en el plan gratis</strong><p class="hint" style="margin:6px 0 10px;">Con un plan pago tenés más productos y fotos, banners, zonas de entrega y más. Cuando quieras, pasás de plan desde «Mi plan».</p><button type="button" class="btn btn-outline btn-sm" onclick="navigate('#/admin/plan')">Ver planes</button></div>` : ''}
+      <button type="button" class="btn btn-mango btn-block" style="margin-top:14px;" onclick="wizFinish()">✅ Terminar</button>`;
+  }
+  return `${renderHeader()}<div class="container section"><div class="wz-card">${head}<div class="form-card">${body}</div>
+    <p style="text-align:center; margin-top:10px;"><a href="#" class="hint" onclick="wizSkipAll(); return false;">Salir del asistente (lo termino después)</a></p></div></div>${renderFooter()}`;
+}
+function wizBannerHtml(){
+  if(!wizActive()) return '';
+  const n = Math.min(7, Math.max(4, Number((CONFIG.wiz||{}).step)||4));
+  return `<div class="form-card" style="border:2px solid var(--mango,#f2a516); margin-bottom:12px;"><strong>🧭 Terminá de configurar tu tienda</strong><p class="hint" style="margin:4px 0 8px;">Vas por el paso ${n} de 7.</p><button class="btn btn-mango btn-sm" onclick="navigate('#/admin/asistente')">Continuar →</button></div>`;
+}
+
+
+/* ===================== v54: copia de seguridad ===================== */
+const BK_KEEP = 4;
+function bkStamp(){ const d = new Date(); const p=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes()); }
+async function bkCollect(){
+  const out = []; let from = 0;
+  for(;;){
+    const {data, error} = await sb.from('store_docs').select('key,data').eq('store_id', STORE.id).range(from, from+199);
+    if(error) throw error; out.push(...(data||[])); if(!data || data.length<200) break; from += 200;
+  }
+  return {app:'catalogo-de-ventas', format:1, version:APP_VERSION, store:{slug:STORE.slug, name:STORE.name}, created:new Date().toISOString(), docs:out};
+}
+function bkCheck(obj){ return obj && obj.app==='catalogo-de-ventas' && Array.isArray(obj.docs) && obj.docs.every(d=>d && typeof d.key==='string' && d.data!==undefined); }
+async function bkRestore(obj){
+  if(!bkCheck(obj)){ toast('Ese archivo no es una copia válida.'); return false; }
+  if(!confirm('Esto reemplaza los datos de tu tienda por los de la copia ('+obj.docs.length+' elementos, del '+String(obj.created||'').slice(0,10)+'). ¿Seguir?')) return false;
+  try{
+    for(let i=0;i<obj.docs.length;i+=40){
+      const rows = obj.docs.slice(i,i+40).map(d=>({store_id:STORE.id, key:d.key, data:d.data}));
+      const {error} = await sb.from('store_docs').upsert(rows,{onConflict:'store_id,key'}); if(error) throw error;
+      toast('Restaurando… '+Math.min(obj.docs.length,i+40)+' de '+obj.docs.length);
+    }
+    toast('Copia restaurada ✅. Recargando…'); setTimeout(()=>location.reload(), 1200); return true;
+  }catch(e){ console.error(e); toast('No se pudo restaurar: '+(e&&e.message||'error')); return false; }
+}
+async function bkDownload(){
+  try{
+    toast('Preparando copia…'); const obj = await bkCollect();
+    const blob = new Blob([JSON.stringify(obj)], {type:'application/json'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'copia_'+STORE.slug+'_'+bkStamp()+'.json';
+    document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    try{ localStorage.setItem('mt_bk_'+STORE.id, String(Date.now())); }catch(e){}
+    toast('Copia descargada ✅. Guardala en un lugar seguro (por ejemplo tu OneDrive o Drive).');
+  }catch(e){ console.error(e); toast('No se pudo hacer la copia: '+(e&&e.message||'error')); }
+}
+function bkPickFile(){
+  const i = document.createElement('input'); i.type='file'; i.accept='.json,application/json';
+  i.onchange = async ()=>{ const f = i.files[0]; if(!f) return; try{ await bkRestore(JSON.parse(await f.text())); }catch(e){ toast('No se pudo leer el archivo.'); } };
+  i.click();
+}
+/* Google Drive (carpeta propia de la app: scope drive.appdata) */
+let BK_TOKEN = null, BK_CLIENT = undefined;
+async function bkClientId(){
+  if(BK_CLIENT!==undefined) return BK_CLIENT;
+  try{ const {data} = await sb.from('platform_settings').select('value').eq('key','backup').maybeSingle(); BK_CLIENT = (data && data.value && data.value.google_client_id) || ''; }catch(e){ BK_CLIENT=''; }
+  return BK_CLIENT;
+}
+function bkLoadGis(){
+  return new Promise((res,rej)=>{
+    if(window.google && google.accounts && google.accounts.oauth2) return res();
+    const s = document.createElement('script'); s.src='https://accounts.google.com/gsi/client'; s.onload=()=>res(); s.onerror=()=>rej(new Error('No se pudo cargar Google')); document.head.appendChild(s);
+  });
+}
+async function bkDriveToken(){
+  if(BK_TOKEN && BK_TOKEN.exp > Date.now()+30000) return BK_TOKEN.t;
+  const cid = await bkClientId(); if(!cid) throw new Error('Google Drive todavía no está activado en la plataforma.');
+  await bkLoadGis();
+  return new Promise((res,rej)=>{
+    const tc = google.accounts.oauth2.initTokenClient({client_id:cid, scope:'https://www.googleapis.com/auth/drive.appdata',
+      callback:r=>{ if(r.error) return rej(new Error(r.error)); BK_TOKEN={t:r.access_token, exp:Date.now()+(Number(r.expires_in)||3000)*1000}; res(BK_TOKEN.t); },
+      error_callback:e=>rej(new Error((e&&e.type)||'cancelado'))});
+    tc.requestAccessToken({prompt: BK_TOKEN ? '' : ''});
+  });
+}
+async function bkDriveList(tok){
+  const q = encodeURIComponent("name contains 'copia_"+STORE.slug+"_'");
+  const r = await fetch('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&orderBy=createdTime desc&pageSize=20&fields=files(id,name,createdTime,size)&q='+q, {headers:{Authorization:'Bearer '+tok}});
+  if(!r.ok) throw new Error('Drive respondió '+r.status); return (await r.json()).files||[];
+}
+async function bkDriveBackup(){
+  try{
+    const tok = await bkDriveToken(); toast('Haciendo copia en tu Google Drive…');
+    const obj = await bkCollect(); const name = 'copia_'+STORE.slug+'_'+bkStamp()+'.json';
+    const bd = 'bk'+Date.now();
+    const body = '--'+bd+'\r\nContent-Type: application/json\r\n\r\n'+JSON.stringify({name, parents:['appDataFolder']})+'\r\n--'+bd+'\r\nContent-Type: application/json\r\n\r\n'+JSON.stringify(obj)+'\r\n--'+bd+'--';
+    const r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {method:'POST', headers:{Authorization:'Bearer '+tok,'Content-Type':'multipart/related; boundary='+bd}, body});
+    if(!r.ok) throw new Error('Drive respondió '+r.status);
+    const files = await bkDriveList(tok);
+    for(const f of files.slice(BK_KEEP)){ try{ await fetch('https://www.googleapis.com/drive/v3/files/'+f.id, {method:'DELETE', headers:{Authorization:'Bearer '+tok}}); }catch(e){} }
+    try{ localStorage.setItem('mt_bk_'+STORE.id, String(Date.now())); }catch(e){}
+    toast('Copia guardada en tu Google Drive ✅'); return true;
+  }catch(e){ console.error(e); toast('No se pudo: '+(e&&e.message||'error')); return false; }
+}
+async function bkDriveRestore(){
+  try{
+    const tok = await bkDriveToken(); const files = await bkDriveList(tok);
+    if(!files.length){ toast('No hay copias en tu Drive todavía.'); return; }
+    const lines = files.slice(0,BK_KEEP).map((f,i)=>(i+1)+') '+String(f.createdTime).slice(0,16).replace('T',' ')).join('\n');
+    const n = parseInt(prompt('¿Cuál copia restaurar? Escribí el número:\n'+lines, '1'),10); if(!(n>=1 && n<=Math.min(files.length,BK_KEEP))) return;
+    const r = await fetch('https://www.googleapis.com/drive/v3/files/'+files[n-1].id+'?alt=media', {headers:{Authorization:'Bearer '+tok}});
+    if(!r.ok) throw new Error('Drive respondió '+r.status); await bkRestore(await r.json());
+  }catch(e){ console.error(e); toast('No se pudo: '+(e&&e.message||'error')); }
+}
+function backupZoneHtml(){
+  let last = 0; try{ last = Number(localStorage.getItem('mt_bk_'+STORE.id)||0); }catch(e){}
+  const old = !last || (Date.now()-last) > 7*864e5;
+  return `<div class="form-card" style="margin-top:16px;"><h3 style="margin-top:0;">☁️ Copia de seguridad</h3>
+    <p class="hint">Guardá una copia de tu tienda (productos, fotos, banners y ajustes) para tenerla a salvo. ${last?'Última copia desde este teléfono: <b>'+new Date(last).toLocaleDateString()+'</b>.':'Todavía no hiciste ninguna copia desde este teléfono.'}${old?' <b>Te conviene hacer una ahora.</b>':''}</p>
+    <button type="button" class="btn btn-mango btn-block" onclick="bkDownload()">⬇️ Descargar copia (archivo)</button>
+    ${feat('backup_cloud') ? `<button type="button" class="btn btn-outline btn-block" style="margin-top:8px;" onclick="bkDriveBackup()">☁️ Guardar copia en mi Google Drive</button>
+    <button type="button" class="btn btn-outline btn-block" style="margin-top:8px;" onclick="bkDriveRestore()">♻️ Restaurar desde mi Google Drive</button>` : `<p class="hint" style="margin-top:8px;">☁️ Guardar en Google Drive está disponible en planes superiores.</p>`}
+    <button type="button" class="btn btn-outline btn-block" style="margin-top:8px;" onclick="bkPickFile()">📂 Restaurar desde un archivo</button>
+  </div>`;
+}
+
 /* ===================== v47: idiomas por tienda ===================== */
 const LANGS = {es:'Español', pt:'Português', en:'English', gn:'Avañe’ẽ (Guaraní, borrador)'};
 // [español, portugués, inglés]  (el guaraní queda en I18N_GN: primer borrador, hay que revisarlo con alguien que lo hable)
@@ -2032,7 +2320,7 @@ function renderFooter(){
 }
 function renderPreviewBanner(){
   if(!previewMode) return '';
-  return `<button class="preview-exit" onclick="previewMode=false; navigate('#/admin');">🛠️ Volver a administrar</button>`;
+  return `<button class="preview-exit" onclick="previewMode=false; navigate(wizActive()?'#/admin/asistente':'#/admin');">🛠️ Volver a administrar</button>`;
 }
 function emptyState(icon,text){ return `<div class="empty-state"><div class="ic">${icon}</div><div>${escapeHtml(text)}</div></div>`; }
 
@@ -2178,35 +2466,85 @@ function publicProducts(){ return Object.values(PRODUCTS).filter(p=>p.status!=='
    CONFIGURACIÓN INICIAL DE LA TIENDA (solo la primera vez)
    ========================================================================= */
 let setupLogo = '';
+function swKey(){ return 'mt_sw_' + (STORE ? STORE.id : 'x'); }
+function swDraft(){ try{ return JSON.parse(localStorage.getItem(swKey())||'{}') || {}; }catch(e){ return {}; } }
+function swSave(k, v){ try{ const d = swDraft(); d[k] = v; localStorage.setItem(swKey(), JSON.stringify(d)); }catch(e){} }
 function viewSetup(){
+  const d = swDraft();
+  const nm = d.name != null ? d.name : ((STORE&&STORE.name)||'');
   return `
-  <div class="container section" style="padding-top:40px;">
-    <div style="text-align:center; margin-bottom:20px;">
-      <h1>🛍️ Configurá tu tienda</h1>
-      <p style="color:var(--ink-soft);">Completá estos datos una sola vez. Después vas a tener un link para tus clientes y vas a administrar la tienda entrando con tu cuenta de Google.</p>
+  <div class="container section" style="padding-top:28px;">
+    <div style="text-align:center; margin-bottom:12px;">
+      <h1>🛍️ Armemos tu tienda</h1>
+      <p style="color:var(--ink-soft); margin:4px 0 0;">Son 3 pasos cortitos. Después cargás tu primer producto.</p>
     </div>
+    <div class="sw-bar"><div id="sw-fill"></div></div>
+    <p class="hint" id="sw-label" style="text-align:center; margin:6px 0 10px;"></p>
     <div class="form-card">
-      <form>
-        <div class="form-row">
-          <label>Logo de tu negocio (opcional)</label>
-          <input class="field" type="file" accept="image/*" onchange="handleLogoUpload(event)">
-          <div id="logo-preview" style="margin-top:8px;"></div>
-          <p class="hint">Si no subís nada, podés poner un emoji como logo (ej: 🍦, 👕, 📱).</p>
-          <input class="field" id="logo-emoji" placeholder="Ej: 🍦" maxlength="4" style="margin-top:6px;">
+      <form onsubmit="return false;">
+        <div class="sw-step" data-s="1">
+          <h3 style="margin-top:0;">🏷️ Tu negocio</h3>
+          <div class="form-row"><label>Nombre de tu local</label><input class="field" name="businessName" maxlength="60" required value="${escapeHtml(nm)}" oninput="swSave('name', this.value)"></div>
+          <div class="form-row"><label>Slogan (la frase que va debajo del nombre)</label><input class="field" name="tagline" maxlength="60" placeholder="Ej: Los helados más cremosos de Asunción" value="${escapeHtml(d.tagline||'')}" oninput="swSave('tagline', this.value)"><p class="hint">Es opcional, pero ayuda a que te recuerden. Lo podés cambiar cuando quieras.</p></div>
         </div>
-        <div class="form-row">
-          <label>Foto de portada (opcional)</label>
-          <input class="field" type="file" accept="image/*" onchange="handleCoverUpload(event)">
-          <div id="cover-preview" style="margin-top:8px;"></div>
-          <p class="hint">Una foto ancha que se muestra arriba de tu catálogo (por ejemplo, una foto de tu local o tus productos).</p>
+        <div class="sw-step" data-s="2" style="display:none;">
+          <h3 style="margin-top:0;">📞 Contacto</h3>
+          <div class="form-row"><label>WhatsApp de contacto</label><input class="field" name="whatsapp" type="tel" required placeholder="595 9xx xxx xxx" value="${escapeHtml(d.whatsapp||'')}" oninput="swSave('whatsapp', this.value)"><p class="hint">Acá te van a llegar los pedidos de tus clientes.</p></div>
+          <div class="form-row"><label>Descripción breve</label><textarea class="field" name="description" placeholder="Contales a tus clientes qué vendés" oninput="swSave('description', this.value)">${escapeHtml(d.description||'')}</textarea></div>
         </div>
-        <div class="form-row"><label>Nombre de tu local</label><input class="field" name="businessName" required value="${escapeHtml((STORE&&STORE.name)||'')}"></div>
-        <div class="form-row"><label>WhatsApp de contacto</label><input class="field" name="whatsapp" type="tel" required placeholder="595 9xx xxx xxx"></div>
-        <div class="form-row"><label>Descripción breve</label><textarea class="field" name="description" placeholder="Contales a tus clientes qué vendés"></textarea></div>
-        <button type="button" class="btn btn-mango btn-block" onclick="doSetup(fakeEvent(this.closest('form')))">Crear mi tienda</button>
+        <div class="sw-step" data-s="3" style="display:none;">
+          <h3 style="margin-top:0;">🖼️ Tu imagen</h3>
+          <div class="form-row">
+            <label>Logo de tu negocio (opcional)</label>
+            <input class="field" type="file" accept="image/*" onchange="handleLogoUpload(event)">
+            <div id="logo-preview" style="margin-top:8px;"></div>
+            <p class="hint">Si no subís nada, podés poner un emoji como logo (ej: 🍦, 👕, 📱).</p>
+            <input class="field" id="logo-emoji" placeholder="Ej: 🍦" maxlength="4" style="margin-top:6px;">
+          </div>
+          <div class="form-row">
+            <label>Foto de portada (opcional)</label>
+            <input class="field" type="file" accept="image/*" onchange="handleCoverUpload(event)">
+            <div id="cover-preview" style="margin-top:8px;"></div>
+            <p class="hint">Una foto ancha que se muestra arriba de tu catálogo (por ejemplo, una foto de tu local o tus productos).</p>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; margin-top:6px;">
+          <button type="button" class="btn btn-outline" id="sw-back" style="flex:0 0 auto;" onclick="swBack()">← Atrás</button>
+          <button type="button" class="btn btn-mango" id="sw-next" style="flex:1;" onclick="swNext(this)">Siguiente →</button>
+        </div>
       </form>
     </div>
   </div>`;
+}
+let SW_STEP = 1;
+function swShow(n){
+  SW_STEP = n; swSave('step', n);
+  document.querySelectorAll('.sw-step').forEach(el=>{ el.style.display = (Number(el.getAttribute('data-s'))===n) ? '' : 'none'; });
+  const f = document.getElementById('sw-fill'); if(f) f.style.width = Math.round(n/3*100)+'%';
+  const l = document.getElementById('sw-label'); if(l) l.textContent = 'Paso '+n+' de 3';
+  const bk = document.getElementById('sw-back'); if(bk) bk.style.visibility = n===1 ? 'hidden' : 'visible';
+  const nx = document.getElementById('sw-next'); if(nx) nx.textContent = n===3 ? '🚀 Crear mi tienda' : 'Siguiente →';
+  window.scrollTo(0,0);
+}
+function swBack(){ if(SW_STEP>1) swShow(SW_STEP-1); }
+async function swNext(btn){
+  const form = btn.closest('form'); const f = new FormData(form);
+  if(SW_STEP===1){
+    if(!(f.get('businessName')||'').trim()){ toast('Poné el nombre de tu local.'); return; }
+    swShow(2); return;
+  }
+  if(SW_STEP===2){
+    const wa = (f.get('whatsapp')||'').trim();
+    if(!wa){ toast('Poné tu número de WhatsApp.'); return; }
+    btn.disabled = true;
+    try{
+      const {data, error} = await sb.rpc('phone_available', {p_phone: wa, p_store: STORE ? STORE.id : null});
+      if(!error && data === false){ toast('Ese número de WhatsApp ya está registrado en otra cuenta. Usá otro, o escribinos si es tuyo.'); return; }
+    }catch(e){ console.error(e); }
+    finally{ btn.disabled = false; }
+    swShow(3); return;
+  }
+  doSetup({preventDefault(){}, target: form});
 }
 function handleLogoUpload(ev){
   const file = ev.target.files[0]; if(!file) return;
@@ -2285,9 +2623,9 @@ function updateCoverPreviewPosition(){
   if(img) img.style.objectPosition = coverPosX + '% ' + coverPosY + '%';
 }
 async function doSetup(ev){
-  ev.preventDefault();
-  const btn = ev.target.querySelector('button');
-  const setBusy = (busy) => { if(btn){ btn.disabled = busy; btn.textContent = busy ? 'Creando tienda...' : 'Crear mi tienda'; } };
+  if(ev.preventDefault) ev.preventDefault();
+  const btn = ev.target.querySelector('#sw-next') || ev.target.querySelector('button');
+  const setBusy = (busy) => { if(btn){ btn.disabled = busy; btn.textContent = busy ? 'Creando tienda...' : '🚀 Crear mi tienda'; } };
 
   const fCheck = new FormData(ev.target);
   if(!fCheck.get('businessName') || !fCheck.get('businessName').trim()){ toast('Poné el nombre de tu local.'); return false; }
@@ -2306,7 +2644,8 @@ async function doSetup(ev){
 
   const f = new FormData(ev.target);
   const newConfig = {
-    businessName: f.get('businessName'), whatsapp: f.get('whatsapp'), description: f.get('description')||'',
+    businessName: f.get('businessName'), whatsapp: f.get('whatsapp'), description: f.get('description')||'', tagline: (f.get('tagline')||'').trim(),
+    wiz: {step:4, done:false},
     logo: setupLogo || document.getElementById('logo-emoji').value || '🏪',
     cover: setupCover || '',
     coverPosition: setupCover ? {x:coverPosX, y:coverPosY} : null,
@@ -2324,7 +2663,8 @@ async function doSetup(ev){
   }
   CONFIG = newConfig;
   adminSession = true;
-  navigate('#/admin/bienvenida');
+  try{ localStorage.removeItem(swKey()); }catch(e){}
+  navigate('#/admin/asistente');
   return false;
 }
 
@@ -3296,6 +3636,7 @@ function viewAdminGate(){
 }
 
 function viewAdmin(){
+  setTimeout(planBenefitsCheck, 400);
   if(!gateAdmin()) return '';
   const items = Object.values(PRODUCTS).sort((a,b)=>b.createdAt-a.createdAt);
   const totalViews = Object.values(VIEWS).reduce((a,b)=>a+b,0);
@@ -3312,6 +3653,7 @@ function viewAdmin(){
   <div class="container section">
     <div class="section-head"><h2>🛠️ Panel de administración</h2><span class="hint" style="margin:0;">Versión ${APP_VERSION_FULL}</span></div>
     <div id="store-switch"></div>
+    ${wizBannerHtml()}
     ${planExpired() ? `<div class="form-card" style="border:2px solid var(--coral,#e5533d); margin-bottom:12px;"><strong>⚠️ Tu plan venció.</strong> Tu tienda sigue activa con los límites del plan gratuito. <a href="#/admin/plan">Ver planes</a></div>` : ''}
     <div class="stat-grid">
       <div class="stat-card click" onclick="navigate('#/admin/productos')"><div class="n">${items.length}</div><div class="l">📦 Productos</div></div>
@@ -3449,6 +3791,7 @@ async function saveZones(){
   if(result==='__timeout__' || result===false) return;
   CONFIG = updated;
   toast('Zonas guardadas.');
+  if(wizActive()) navigate('#/admin/asistente');
 }
 function renderCouponRows(coupons){
   couponsFormData = coupons.map(c=>({...c}));
@@ -3628,6 +3971,10 @@ function viewAdminTienda(){
         <div class="form-row"><label>Idioma de tu tienda</label>
           <select class="field" name="lang">${Object.keys(LANGS).map(k=>`<option value="${k}" ${((CONFIG.lang||'es')===k)?'selected':''}>${LANGS[k]}</option>`).join('')}</select>
           <p class="hint">Es el idioma con el que tus clientes ven la tienda. Igual pueden cambiarlo desde el botón 🌐 de abajo. El panel de administración siempre está en español. El guaraní es un primer borrador.</p></div>
+        <div class="form-row"><label>Vista por defecto de las fotos de tus productos</label>
+          <select class="field" name="defaultGallery" id="dg-gal">${galleryOptionsHtml(defaultGalleryOk())}</select>
+          <p class="hint">Los productos nuevos arrancan con esta vista (en cada producto podés elegir otra). Para cambiar los que ya cargaste:</p>
+          <button type="button" class="btn btn-outline btn-sm" onclick="applyGalleryToAll()">Aplicar a todos mis productos</button></div>
         <div class="form-row"><label>Slogan (aparece debajo del nombre)</label><input class="field" name="tagline" maxlength="60" placeholder="Ej: El helado más cremoso de la ciudad" value="${escapeHtml(CONFIG.tagline||'')}"></div>
         <div class="form-row"><label>Ubicación del local (link de Google Maps)</label><input class="field" name="mapsLink" type="url" placeholder="https://maps.app.goo.gl/..." value="${escapeHtml(CONFIG.mapsLink||'')}">
           <p class="hint">En Google Maps buscá tu local, tocá "Compartir" y "Copiar link". Pegalo acá y aparece el botón "📍 Ubicación" en la tienda. Dejalo vacío para ocultarlo.</p>
@@ -3651,6 +3998,8 @@ function viewAdminTienda(){
         <button type="button" class="btn btn-mango btn-block" onclick="submitTienda(fakeEvent(this.closest('form')))">Guardar cambios</button>
       </form>
     </div>
+    ${backupZoneHtml()}
+    ${dangerZoneHtml()}
   </div>
   ${renderFooter()}`;
 }
@@ -3666,6 +4015,7 @@ async function submitTienda(ev){
   updated.whatsapp = f.get('whatsapp');
   updated.description = f.get('description');
   updated.tagline = (f.get('tagline')||'').trim();
+  updated.defaultGallery = galleryAllowed(f.get('defaultGallery')) ? f.get('defaultGallery') : 'classic';
   updated.lang = LANGS[f.get('lang')] ? f.get('lang') : 'es';
   { let m=(f.get('mapsLink')||'').trim(); if(m && !/^https?:\/\//i.test(m)) m='https://'+m; updated.mapsLink = m; }
   updated.openMode = f.get('openMode')||'hidden';
@@ -3710,6 +4060,7 @@ function viewAdminPublicar(editId){
   if(editing){ productFormImages = editing.images ? editing.images.slice() : []; productFormVariants = editing.variants ? editing.variants.slice() : []; productFormTiers = (editing.tiers||[]).map(t=>({...t})); }
   else if(!window.__keepImgs){ productFormImages = []; productFormVariants = []; productFormTiers = []; }
   window.__keepImgs = false;
+  const gv = (editing && editing.gallery) || defaultGalleryOk();
   return `
   ${renderHeader()}
   <div class="container section">
@@ -3734,13 +4085,13 @@ function viewAdminPublicar(editId){
         <div class="form-row">
           <label>Cómo se muestran las fotos en la página del producto</label>
           <select class="field" name="gallery" onchange="onGalleryChange(this.value)">
-            ${GALLERY_TYPES.map(g=>{ const ok = g[0]==='classic' || g[0]==='vertical' || (g[0]==='show' ? feat('gallery_slideshow') : feat('gallery_collage')); return `<option value="${g[0]}" ${ok?'':'disabled'} ${(editing?.gallery||'classic')===g[0]?'selected':''}>${ok?'':'🔒 '}${g[1]}${ok?'':' (plan superior)'}</option>`; }).join('')}
+            ${GALLERY_TYPES.map(g=>{ const ok = g[0]==='classic' || g[0]==='vertical' || (g[0]==='show' ? feat('gallery_slideshow') : feat('gallery_collage')); return `<option value="${g[0]}" ${ok?'':'disabled'} ${gv===g[0]?'selected':''}>${ok?'':'🔒 '}${g[1]}${ok?'':' (plan superior)'}</option>`; }).join('')}
           </select>
-          <div id="gal-collage" style="margin-top:8px; display:${editing?.gallery==='collage'?'block':'none'};">
+          <div id="gal-collage" style="margin-top:8px; display:${gv==='collage'?'block':'none'};">
             <label class="hint" style="display:block; margin-bottom:4px;">Tipo de collage</label>
             <select class="field" name="collageLayout">${COLLAGE_LAYOUTS.map(g=>`<option value="${g[0]}" ${(editing?.collageLayout||'mosaic')===g[0]?'selected':''}>${g[1]}</option>`).join('')}</select>
           </div>
-          <div id="gal-show" style="margin-top:8px; display:${editing?.gallery==='show'?'block':'none'};">
+          <div id="gal-show" style="margin-top:8px; display:${gv==='show'?'block':'none'};">
             <label class="hint" style="display:block; margin-bottom:4px;">Transición</label>
             <select class="field" name="fx">${BANNER_EFFECTS.map(e=>`<option value="${e[0]}" ${(editing?.fx||'fade')===e[0]?'selected':''}>${e[1]}</option>`).join('')}</select>
             <label class="hint" style="display:block; margin:8px 0 4px;">Segundos entre fotos</label>
@@ -3922,7 +4273,7 @@ async function submitProduct(ev, editId){
   toast(editId?'Producto actualizado.':'¡Producto publicado!');
   productFormImages = [];
   productFormVariants = [];
-  if(!wlAfterSave(id, beforeP)) navigate('#/admin/productos');
+  if(!wlAfterSave(id, beforeP)) navigate((wizActive() && !editId) ? '#/admin/asistente' : '#/admin/productos');
   return false;
 }
 
@@ -5498,7 +5849,7 @@ function trackLoadOnce(){
    - Sin ese parámetro se muestra la página de la plataforma (crear tienda,
      mis tiendas y el panel del administrador general).
    ========================================================================= */
-const APP_VERSION = 'v51'; const APP_VERSION_FULL = 'v51 · 16/12/2026 21:57';
+const APP_VERSION = 'v54'; const APP_VERSION_FULL = 'v54 · 18/12/2026 11:31';
 function appVerHtml(){ return `<div style="opacity:.55; font-size:11px; margin-top:4px;">Versión ${APP_VERSION_FULL}</div>`; }
 const FEATURE_DEFS = [
   ['banner','📢 Banner de publicidad'],['welcome','👋 Pantalla de bienvenida'],
@@ -5506,7 +5857,7 @@ const FEATURE_DEFS = [
   ['services','📣 Servicios / publicidad'],['coupons','🏷️ Cupones de descuento'],['delivery_zones','🚚 Zonas de entrega'],
   ['login_optional','👤 Registro de clientes (opcional)'],['login_required','🔒 Registro obligatorio'],
   ['export_orders','⬇️ Exportar pedidos'],['remove_badge','✨ Sin el cartel "Hecho con Catálogo de ventas"'],['custom_domain','🌐 Dominio propio'],['priority_support','💬 Soporte prioritario'],
-  ['wholesale','🏭 Modo mayorista (escalas, mínimos, listas, stock)'],['sellers','🧑‍💼 Vendedores'],['credit','💳 Cuenta corriente']
+  ['wholesale','🏭 Modo mayorista (escalas, mínimos, listas, stock)'],['sellers','🧑‍💼 Vendedores'],['credit','💳 Cuenta corriente'],['backup_cloud','☁️ Copia de seguridad en Google Drive']
 ];
 const LIMIT_DEFS = [
   ['max_products','📦 Productos','cantidad máxima'],['max_photos','🖼️ Fotos por producto','máximo 8'],
@@ -5539,7 +5890,7 @@ async function loadStore(slug){
     const {data, error} = await sb.from('stores').select('*, plan:plans(*)').eq('slug', slug).maybeSingle();
     if(error) throw error;
     if(!data){ STORE_STATE = 'notfound'; return; }
-    STORE = data; PLAN = data.plan || null; STORE_STATE = 'ok';
+    STORE = data; PLAN = data.plan || null; STORE_STATE = data.deleted_at ? 'deleted' : 'ok';
     document.title = data.name;
   }catch(e){ console.error(e); STORE_STATE = 'notfound'; }
 }
@@ -5723,6 +6074,7 @@ function viewSalida(){
 function viewMisTiendas(){
   if(!AUTH_USER){ return viewCrear(); }
   return `${platHeader()}<div class="container section"><div class="section-head"><h2>Mis tiendas</h2></div>
+    <div id="my-del"></div>
     <div id="my-limits"></div>
     <div id="my-stores">Cargando...</div>
     <button class="btn btn-mango btn-block" style="margin-top:14px;" onclick="tryCreateAnother()">➕ Crear otra tienda</button></div>${platFooter()}`;
@@ -5742,12 +6094,15 @@ async function tryCreateAnother(){
 }
 async function loadMyStores(){
   const box = document.getElementById('my-stores'); if(!box) return;
-  let r = await sb.from('store_members').select('role, store:stores(id,slug,name,status,plan:plans(name,emoji,price_monthly))').eq('user_id', AUTH_USER.uid);
-  if(r.error){ r = await sb.from('store_members').select('role, store:stores(id,slug,name,status)').eq('user_id', AUTH_USER.uid); }
+  let r = await sb.from('store_members').select('role, store:stores(id,slug,name,status,deleted_at,plan:plans(name,emoji,price_monthly))').eq('user_id', AUTH_USER.uid);
+  if(r.error){ r = await sb.from('store_members').select('role, store:stores(id,slug,name,status,deleted_at)').eq('user_id', AUTH_USER.uid); }
   const {data, error} = r;
   if(error){ box.innerHTML = '<p class="hint">No se pudo cargar.</p>'; return; }
   const list = (data||[]).filter(x=>x.store);
-  box.innerHTML = list.length ? list.map(r=>`<div class="cart-item" style="display:block;">
+  box.innerHTML = list.length ? list.map(r=>r.store.deleted_at ? `<div class="cart-item" style="display:block; opacity:.85;">
+      <strong>${escapeHtml(r.store.name)}</strong> <span class="tag" style="color:#c0392b;">🗑️ Eliminada</span>
+      <div class="hint">Se borra para siempre el ${purgeDate(r.store.deleted_at)}.</div>
+      <div style="margin-top:8px;">${r.role==='owner'?`<button class="btn btn-mango btn-sm" onclick="restoreStoreById('${r.store.id}')">♻️ Recuperar</button>`:''}</div></div>` : `<div class="cart-item" style="display:block;">
       <strong>${escapeHtml(r.store.name)}</strong> <span class="tag">${r.store.status==='active'?'Activa':'En pausa'}</span>${r.store.plan?` <span class="tag">${escapeHtml((r.store.plan.emoji||'')+' '+r.store.plan.name)}</span>`:''}
       <div class="hint">${escapeHtml(storeUrl(r.store.slug))}</div>
       <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
@@ -5755,6 +6110,10 @@ async function loadMyStores(){
         <a class="btn btn-mango btn-sm" href="${storeUrl(r.store.slug)}#/admin">🛠️ Administrar</a>
         <button class="btn btn-outline btn-sm" onclick="copyText('${storeUrl(r.store.slug)}')">Copiar link</button>
       </div></div>`).join('') : emptyState('🏪','Todavía no tenés tiendas.');
+  try{
+    const {data: ds} = await sb.rpc('my_deletion_status'); const ban = document.getElementById('my-del');
+    if(ban) ban.innerHTML = (ds && ds.account_requested_at) ? `<div class="form-card" style="border:1.5px solid #e3b5b0; margin-bottom:10px;"><b>⚠️ Tu cuenta está programada para eliminarse el ${purgeDate(ds.account_requested_at)}.</b><p class="hint">Si fue un error, podés recuperarla ahora.</p><button class="btn btn-mango btn-sm" onclick="restoreMyAccount()">♻️ Recuperar mi cuenta</button></div>` : '';
+  }catch(e){}
   try{
     const {data: l} = await sb.rpc('my_store_limits'); const lim = document.getElementById('my-limits');
     if(lim && l && !l.admin) lim.innerHTML = `<p class="hint" style="margin:0 0 10px;">Tenés <b>${l.total}</b> de <b>${l.max_total}</b> tiendas (${l.free} gratis de ${l.max_free} permitida${l.max_free===1?'':'s'}). Cada tienda tiene su propio plan y sus propios límites.</p>`;
@@ -5864,9 +6223,11 @@ async function superLoad(tab){
   }catch(e){ console.error(e); box.innerHTML = `<p class="hint">No se pudo cargar: ${escapeHtml(e.message||'error')}</p>`; }
 }
 function supStoreStatusTag(s){
+  if(s.deleted_at) return `<span class="tag" style="color:#c0392b;">🗑️ Eliminada (se borra ${purgeDate(s.deleted_at)})</span>`;
   const m = {active:['Activa','#1e7a3c'], paused:['Pausada','#b7791f'], banned:['Bloqueada','#c0392b']}[s.status] || [s.status,'#666'];
   return `<span class="tag" style="color:${m[1]};">${m[0]}</span>`;
 }
+function supMatchSt(s){ if(SUP.st==='eliminadas') return !!s.deleted_at; if(SUP.st==='todos') return true; return s.status===SUP.st && !s.deleted_at; }
 function supRenderStores(){
   const box = document.getElementById('sup-body'); if(!box) return;
   const now = Date.now();
@@ -5874,7 +6235,7 @@ function supRenderStores(){
   const paying = all.filter(s=>s.status==='active' && s.plan && Number(s.plan.price_monthly)>0 && s.paid_until && new Date(s.paid_until).getTime()>now);
   const mrr = paying.reduce((a,s)=>a+Number(s.plan.price_monthly),0);
   const q = (SUP.q||'').toLowerCase();
-  let list = all.filter(s=>(SUP.st==='todos'||s.status===SUP.st) && (!q || (s.name+' '+s.slug+' '+(s.owner_email||'')).toLowerCase().includes(q)));
+  let list = all.filter(s=>supMatchSt(s) && (!q || (s.name+' '+s.slug+' '+(s.owner_email||'')).toLowerCase().includes(q)));
   box.innerHTML = `
     <div class="stat-grid">
       <div class="stat-card"><div class="n">${all.length}</div><div class="l">🏪 Tiendas</div></div>
@@ -5884,14 +6245,14 @@ function supRenderStores(){
     </div>
     <div style="display:flex; gap:8px; margin:12px 0; flex-wrap:wrap;">
       <input class="field" style="flex:1; min-width:160px;" placeholder="Buscar por nombre, link o correo" value="${escapeHtml(SUP.q)}" oninput="SUP.q=this.value; supRenderStoresList()">
-      <select class="field" style="width:auto;" onchange="SUP.st=this.value; supRenderStoresList()">${['todos','active','paused','banned'].map(x=>`<option value="${x}" ${SUP.st===x?'selected':''}>${{todos:'Todas',active:'Activas',paused:'Pausadas',banned:'Bloqueadas'}[x]}</option>`).join('')}</select>
+      <select class="field" style="width:auto;" onchange="SUP.st=this.value; supRenderStoresList()">${['todos','active','paused','banned','eliminadas'].map(x=>`<option value="${x}" ${SUP.st===x?'selected':''}>${{todos:'Todas',active:'Activas',paused:'Pausadas',banned:'Bloqueadas',eliminadas:'🗑️ Eliminadas'}[x]}</option>`).join('')}</select>
     </div><div id="sup-stores"></div>`;
   supRenderStoresList();
 }
 function supRenderStoresList(){
   const box = document.getElementById('sup-stores'); if(!box) return;
   const q = (SUP.q||'').toLowerCase();
-  const list = SUP.stores.filter(s=>(SUP.st==='todos'||s.status===SUP.st) && (!q || (s.name+' '+s.slug+' '+(s.owner_email||'')).toLowerCase().includes(q)));
+  const list = SUP.stores.filter(s=>supMatchSt(s) && (!q || (s.name+' '+s.slug+' '+(s.owner_email||'')).toLowerCase().includes(q)));
   if(!list.length){ box.innerHTML = emptyState('🏪','No hay tiendas con ese filtro.'); return; }
   box.innerHTML = list.map(s=>{
     const until = s.paid_until ? new Date(s.paid_until) : null;
@@ -5910,8 +6271,9 @@ function supRenderStoresList(){
         <button class="btn btn-outline btn-sm" onclick="supMembers('${s.id}')">👥 Admins</button>
         <button class="btn btn-outline btn-sm" onclick="supRef('${s.id}')">🎟️ Invitaciones</button>
         <button class="btn btn-outline btn-sm" onclick="supLimits('${s.id}')">🏪 Cupo de tiendas</button>
-        ${s.status!=='active' ? `<button class="btn btn-outline btn-sm" onclick="supStatus('${s.id}','active')">▶️ Activar</button>` : `<button class="btn btn-outline btn-sm" onclick="supStatus('${s.id}','paused')">⏸️ Pausar</button>`}
-        ${s.status!=='banned' ? `<button class="btn btn-danger btn-sm" onclick="supStatus('${s.id}','banned')">⛔ Bloquear</button>` : ''}
+        ${s.deleted_at ? '' : (s.status!=='active' ? `<button class="btn btn-outline btn-sm" onclick="supStatus('${s.id}','active')">▶️ Activar</button>` : `<button class="btn btn-outline btn-sm" onclick="supStatus('${s.id}','paused')">⏸️ Pausar</button>`)}
+        ${s.status!=='banned' && !s.deleted_at ? `<button class="btn btn-danger btn-sm" onclick="supStatus('${s.id}','banned')">⛔ Bloquear</button>` : ''}
+        ${s.deleted_at ? `<button class="btn btn-mango btn-sm" onclick="supRestore('${s.id}')">♻️ Restaurar</button><button class="btn btn-danger btn-sm" onclick="supHardDelete('${s.id}')">💥 Borrar ya</button>` : `<button class="btn btn-outline btn-sm" style="color:#c0392b;" onclick="supDelete('${s.id}')">🗑️ Eliminar</button>`}
       </div></div>`;
   }).join('');
 }
@@ -6132,7 +6494,8 @@ function render(){
   let html = '';
 
   if(!STORE){ root.innerHTML = renderPlatform(parts, query); platformAfterRender(parts); window.scrollTo(0,0); return; }
-  if(!CONFIG){ root.innerHTML = adminSession ? viewSetup() : viewNotReady(); return; }
+  if(STORE_STATE==='deleted'){ root.innerHTML = viewStoreDeleted(); window.scrollTo(0,0); return; }
+  if(!CONFIG){ root.innerHTML = adminSession ? viewSetup() : viewNotReady(); if(adminSession){ const d = swDraft(); swShow(Math.min(3, Math.max(1, Number(d.step)||1))); } return; }
   LANG = effectiveLang(); document.documentElement.lang = LANG;
 
   if(parts[0]==='admin') previewMode = false; // salir de la vista previa al entrar a cualquier pantalla de administración
@@ -6156,6 +6519,7 @@ function render(){
   else if(parts[0]==='admin' && parts[1]==='configuracion'){ html = viewAdminConfiguracion(); }
   else if(parts[0]==='admin' && parts[1]==='banners'){ html = viewAdminBanners(); }
   else if(parts[0]==='admin' && parts[1]==='cuadrados'){ html = viewAdminSq(); }
+  else if(parts[0]==='admin' && parts[1]==='asistente'){ html = viewAdminAsistente(); }
   else if(parts[0]==='admin' && parts[1]==='productos'){ html = viewAdminProductos(); }
   else if(parts[0]==='admin' && parts[1]==='avisos'){ html = viewAdminAvisos(); }
   else if(parts[0]==='admin' && parts[1]==='metricas'){ html = viewAdminMetricas(); }
