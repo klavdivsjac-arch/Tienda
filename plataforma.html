@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>Catalogo_de_ventas_v54_2026-12-18_1131</title>
+<title>Catalogo_de_ventas_v56_2026-12-18_1959</title>
 <link rel="manifest" id="pwa-manifest">
 <meta name="theme-color" content="#F5F6F8">
 <meta name="description" content="Mirá los productos y pedí por WhatsApp.">
@@ -1434,7 +1434,7 @@ async function deleteMyStore(){
   if(!STORE) return;
   const paid = PLAN && Number(PLAN.price_monthly)>0 && !planExpired();
   const v = await askDanger('🗑️ Eliminar mi tienda',
-    `<p class="hint">Se ocultan tu catálogo, productos, pedidos y clientas. Tenés <b>30 días</b> para recuperarla desde «Mis tiendas»; después se borra para siempre.${paid?' <b>Tu plan pago vigente se pierde y no hay reembolso automático.</b>':''}</p>
+    `<p class="hint">Se ocultan tu catálogo, productos, pedidos y clientes. Tenés <b>30 días</b> para recuperarla desde «Mis tiendas»; después se borra para siempre.${paid?' <b>Tu plan pago vigente se pierde y no hay reembolso automático.</b>':''}</p>
      <p class="hint">Antes podés bajar un respaldo: <a href="#" onclick="impExport(); return false;">⬇️ tus productos (CSV)</a>.</p>
      <p class="hint">Para confirmar, escribí el nombre de la tienda:</p>`, STORE.name, 'Eliminar tienda');
   if(v==null) return;
@@ -1492,7 +1492,7 @@ async function supDelete(id){
 async function supRestore(id){ const s = supFind(id); if(!s) return; await supUpdateStore(id, {status: s.deleted_prev||'active', deleted_at:null, deleted_prev:null, deleted_reason:null}, 'Tienda restaurada.'); }
 async function supHardDelete(id){
   const s = supFind(id); if(!s) return;
-  const v = await askDanger('💥 Borrar definitivamente', `<p class="hint"><b>${escapeHtml(s.name)}</b>: se borran para siempre sus productos, fotos, pedidos y clientas. <b>No se puede deshacer.</b></p><p class="hint">Escribí BORRAR para confirmar:</p>`, 'BORRAR', 'Borrar ya');
+  const v = await askDanger('💥 Borrar definitivamente', `<p class="hint"><b>${escapeHtml(s.name)}</b>: se borran para siempre sus productos, fotos, pedidos y clientes. <b>No se puede deshacer.</b></p><p class="hint">Escribí BORRAR para confirmar:</p>`, 'BORRAR', 'Borrar ya');
   if(v==null) return;
   const {error} = await sb.from('stores').delete().eq('id', id);
   if(error){ toast(error.message||'No se pudo borrar.'); return; }
@@ -1585,6 +1585,17 @@ function viewAdminAsistente(){
   return `${renderHeader()}<div class="container section"><div class="wz-card">${head}<div class="form-card">${body}</div>
     <p style="text-align:center; margin-top:10px;"><a href="#" class="hint" onclick="wizSkipAll(); return false;">Salir del asistente (lo termino después)</a></p></div></div>${renderFooter()}`;
 }
+
+function bkReminderHtml(){
+  try{
+    if(!STORE || !adminSession || wizActive() || !Object.keys(PRODUCTS).length) return '';
+    const last = Number(localStorage.getItem('mt_bk_'+STORE.id)||0);
+    const snooze = Number(localStorage.getItem('mt_bkd_'+STORE.id)||0);
+    if(Date.now()-snooze < 3*864e5) return '';
+    if(last && Date.now()-last < 7*864e5) return '';
+    return `<div class="form-card" style="border:2px solid #9ac2e8; margin-bottom:12px;"><strong>☁️ Hacé tu copia de seguridad</strong><p class="hint" style="margin:4px 0 8px;">${last?'Pasó más de una semana desde tu última copia.':'Todavía no hiciste ninguna copia de tu tienda.'}</p><button class="btn btn-mango btn-sm" onclick="navigate('#/admin/tienda')">Hacer copia</button> <button class="btn btn-outline btn-sm" onclick="try{localStorage.setItem('mt_bkd_'+STORE.id, String(Date.now()))}catch(e){} render()">Recordármelo en 3 días</button></div>`;
+  }catch(e){ return ''; }
+}
 function wizBannerHtml(){
   if(!wizActive()) return '';
   const n = Math.min(7, Math.max(4, Number((CONFIG.wiz||{}).step)||4));
@@ -1656,9 +1667,9 @@ async function bkDriveToken(){
   });
 }
 async function bkDriveList(tok){
-  const q = encodeURIComponent("name contains 'copia_"+STORE.slug+"_'");
-  const r = await fetch('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&orderBy=createdTime desc&pageSize=20&fields=files(id,name,createdTime,size)&q='+q, {headers:{Authorization:'Bearer '+tok}});
-  if(!r.ok) throw new Error('Drive respondió '+r.status); return (await r.json()).files||[];
+  const r = await fetch('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&orderBy=createdTime%20desc&pageSize=100&fields=files(id,name,createdTime,size)', {headers:{Authorization:'Bearer '+tok}});
+  if(!r.ok) throw new Error('Drive respondió '+r.status+' '+(await r.text()).slice(0,160));
+  return ((await r.json()).files||[]).filter(f=>String(f.name).startsWith('copia_'+STORE.slug+'_'));
 }
 async function bkDriveBackup(){
   try{
@@ -1667,22 +1678,22 @@ async function bkDriveBackup(){
     const bd = 'bk'+Date.now();
     const body = '--'+bd+'\r\nContent-Type: application/json\r\n\r\n'+JSON.stringify({name, parents:['appDataFolder']})+'\r\n--'+bd+'\r\nContent-Type: application/json\r\n\r\n'+JSON.stringify(obj)+'\r\n--'+bd+'--';
     const r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {method:'POST', headers:{Authorization:'Bearer '+tok,'Content-Type':'multipart/related; boundary='+bd}, body});
-    if(!r.ok) throw new Error('Drive respondió '+r.status);
+    if(!r.ok) throw new Error('Drive respondió '+r.status+' '+(await r.text()).slice(0,160));
     const files = await bkDriveList(tok);
     for(const f of files.slice(BK_KEEP)){ try{ await fetch('https://www.googleapis.com/drive/v3/files/'+f.id, {method:'DELETE', headers:{Authorization:'Bearer '+tok}}); }catch(e){} }
     try{ localStorage.setItem('mt_bk_'+STORE.id, String(Date.now())); }catch(e){}
-    toast('Copia guardada en tu Google Drive ✅'); return true;
-  }catch(e){ console.error(e); toast('No se pudo: '+(e&&e.message||'error')); return false; }
+    toast('Copia guardada en tu Google Drive ✅'); alert('✅ Copia guardada en tu Google Drive ('+files.length+' copia'+(files.length===1?'':'s')+' en total).'); return true;
+  }catch(e){ console.error(e); alert('No se pudo hacer la copia: '+(e&&e.message||'error')); return false; }
 }
 async function bkDriveRestore(){
   try{
     const tok = await bkDriveToken(); const files = await bkDriveList(tok);
-    if(!files.length){ toast('No hay copias en tu Drive todavía.'); return; }
-    const lines = files.slice(0,BK_KEEP).map((f,i)=>(i+1)+') '+String(f.createdTime).slice(0,16).replace('T',' ')).join('\n');
+    if(!files.length){ alert('No hay copias en tu Drive todavía.'); return; }
+    const lines = files.slice(0,BK_KEEP).map((f,i)=>(i+1)+') '+new Date(f.createdTime).toLocaleString('es-PY',{dateStyle:'short',timeStyle:'short'})).join('\n');
     const n = parseInt(prompt('¿Cuál copia restaurar? Escribí el número:\n'+lines, '1'),10); if(!(n>=1 && n<=Math.min(files.length,BK_KEEP))) return;
     const r = await fetch('https://www.googleapis.com/drive/v3/files/'+files[n-1].id+'?alt=media', {headers:{Authorization:'Bearer '+tok}});
     if(!r.ok) throw new Error('Drive respondió '+r.status); await bkRestore(await r.json());
-  }catch(e){ console.error(e); toast('No se pudo: '+(e&&e.message||'error')); }
+  }catch(e){ console.error(e); alert('No se pudo: '+(e&&e.message||'error')); }
 }
 function backupZoneHtml(){
   let last = 0; try{ last = Number(localStorage.getItem('mt_bk_'+STORE.id)||0); }catch(e){}
@@ -2632,7 +2643,7 @@ async function doSetup(ev){
   if(!fCheck.get('whatsapp') || !fCheck.get('whatsapp').trim()){ toast('Poné tu número de WhatsApp.'); return false; }
 
   if(!sb || !STORE){ toast('No se pudo conectar. Probá de nuevo.'); return false; }
-  if(!adminSession){ toast('Entrá con la cuenta de Google del dueño de la tienda.'); return false; }
+  if(!adminSession){ toast('Entrá con la cuenta de Google de quien administra la tienda.'); return false; }
   setBusy(true);
   // volvemos a chequear por si otra persona ya configuró la tienda mientras tanto
   const existing = await withTimeout(dbLoad('config'), 8000);
@@ -3361,7 +3372,7 @@ function viewAdminSaludo(){
   <div class="container section">
     <div class="form-card">
       <h2 style="margin-top:0;">👥 Registro de clientes</h2>
-      <p class="hint">🔒 Para pedir, tus clientas entran con Google y completan sus datos una sola vez. Así pueden ver el estado de sus pedidos en «Mis pedidos» desde cualquier celular. Siempre pueden ver el catálogo sin entrar.</p>
+      <p class="hint">🔒 Para pedir, tus clientes entran con Google y completan sus datos una sola vez. Así pueden ver el estado de sus pedidos en «Mis pedidos» desde cualquier celular. Siempre pueden ver el catálogo sin entrar.</p>
     </div>
     <div class="form-card" style="margin-top:14px;">
       <h2 style="margin-top:0;">👋 Pantalla de bienvenida</h2>
@@ -3654,6 +3665,7 @@ function viewAdmin(){
     <div class="section-head"><h2>🛠️ Panel de administración</h2><span class="hint" style="margin:0;">Versión ${APP_VERSION_FULL}</span></div>
     <div id="store-switch"></div>
     ${wizBannerHtml()}
+    ${bkReminderHtml()}
     ${planExpired() ? `<div class="form-card" style="border:2px solid var(--coral,#e5533d); margin-bottom:12px;"><strong>⚠️ Tu plan venció.</strong> Tu tienda sigue activa con los límites del plan gratuito. <a href="#/admin/plan">Ver planes</a></div>` : ''}
     <div class="stat-grid">
       <div class="stat-card click" onclick="navigate('#/admin/productos')"><div class="n">${items.length}</div><div class="l">📦 Productos</div></div>
@@ -5849,7 +5861,7 @@ function trackLoadOnce(){
    - Sin ese parámetro se muestra la página de la plataforma (crear tienda,
      mis tiendas y el panel del administrador general).
    ========================================================================= */
-const APP_VERSION = 'v54'; const APP_VERSION_FULL = 'v54 · 18/12/2026 11:31';
+const APP_VERSION = 'v56'; const APP_VERSION_FULL = 'v56 · 18/12/2026 19:59';
 function appVerHtml(){ return `<div style="opacity:.55; font-size:11px; margin-top:4px;">Versión ${APP_VERSION_FULL}</div>`; }
 const FEATURE_DEFS = [
   ['banner','📢 Banner de publicidad'],['welcome','👋 Pantalla de bienvenida'],
@@ -5861,7 +5873,7 @@ const FEATURE_DEFS = [
 ];
 const LIMIT_DEFS = [
   ['max_products','📦 Productos','cantidad máxima'],['max_photos','🖼️ Fotos por producto','máximo 8'],
-  ['max_banners','📢 Fotos en el banner','cantidad máxima'],['extra_admins','👥 Administradores extra','0 = solo el dueño'],['max_sellers','🧑‍💼 Vendedores','0 = ninguno']
+  ['max_banners','📢 Fotos en el banner','cantidad máxima'],['extra_admins','👥 Administradores extra','0 = solo quien creó la tienda'],['max_sellers','🧑‍💼 Vendedores','0 = ninguno']
 ];
 let STORE = null, PLAN = null, PLAN_FREE = null, STORE_STATE = 'none';
 let PLATFORM = {name:'Catálogo de ventas', tagline:'Creá tu catálogo online y vendé por WhatsApp', contact_whatsapp:'', grace_days:3, terms:''};
@@ -6132,10 +6144,10 @@ function defaultTerms(){
   return `Estos términos regulan el uso de ${PLATFORM.name}, operada por ${legalOwnerText()}.\n\n1. Quién puede usarla: personas mayores de 18 años. Al crear una tienda declarás que tenés esa edad y que podés obligarte legalmente.\n2. Qué ofrecemos: una herramienta para crear un catálogo online y recibir pedidos. ${PLATFORM.name} no vende los productos, no cobra las compras ni participa del contrato entre el vendedor y sus clientes. Cada vendedor es el único responsable de sus productos, precios, entregas, cobros, facturación, impuestos y del cumplimiento de las leyes aplicables, incluida la ley de defensa del consumidor.\n3. Contenido permitido: solo productos y servicios legales. Está prohibido publicar contenido ilegal, engañoso, sexual explícito, armas, drogas, productos robados o que infrinjan derechos de terceros.\n4. Fotos, marcas y textos: cada tienda es responsable de las imágenes, logos, textos y marcas que sube y declara tener derecho a usarlos (licencias, autorización o autoría propia). Si recibimos un reclamo fundado podemos retirar el contenido o pausar la tienda.\n5. Suspensión: podemos pausar o bloquear tiendas que incumplan estos términos o reciban denuncias fundadas, sin devolución de pagos ya realizados.\n6. Planes y pagos: los planes pagos se cobran por adelantado por el período contratado y se renuevan mientras se abonen. Si un plan vence, la tienda vuelve al plan gratuito (con sus límites) y no se borra tu información. Ver la política de reembolsos.\n7. Datos: guardamos los datos de tu tienda y los de tus clientes para que la herramienta funcione. No los vendemos. Cada vendedor debe tratar los datos de sus clientes con cuidado y solo para atender sus pedidos. Ver la política de privacidad.\n8. Disponibilidad: el servicio se ofrece "tal como está". Puede haber interrupciones por mantenimiento o por fallas de terceros (base de datos, internet, Google, WhatsApp). Hacé copias de lo importante (podés exportar tus productos).\n9. Responsabilidad: en la medida que permita la ley, ${PLATFORM.name} no responde por pérdidas de ventas, datos o ganancias derivadas del uso o la falta de disponibilidad del servicio, ni por lo que hagan los vendedores o clientes entre sí.\n10. Baja: podés pedir el cierre de tu cuenta y tienda en cualquier momento escribiendo al contacto indicado arriba.\n11. Cambios: podemos actualizar estos términos y los planes; te avisaremos de los cambios importantes.\n12. Ley aplicable: leyes de la República del Paraguay; para cualquier conflicto serán competentes los tribunales de Asunción.`;
 }
 function defaultRefunds(){
-  return `Política de reembolsos.\n\nCompras en una tienda: la venta es entre vos y el vendedor. Los cambios, devoluciones y reembolsos de productos los define cada tienda, siempre respetando tus derechos como consumidor (por ejemplo, reclamar por productos defectuosos, distintos a lo ofrecido o no entregados). Para reclamar, escribile directamente a la tienda por WhatsApp. ${PLATFORM.name} no cobra las compras, por eso no puede devolver ese dinero, pero puede ayudar a contactar a la tienda o pausarla si hay denuncias fundadas.\n\nPlanes de ${PLATFORM.name} (para dueños de tienda): si contratás un plan pago y todavía no lo usaste, podés pedir el reembolso completo dentro de los 7 días de la primera contratación. Pasado ese plazo no hay reembolso del período ya abonado, pero tu plan sigue activo hasta que venza y podés cancelar la renovación cuando quieras. Si por un error nuestro no pudiste usar el servicio, escribinos y lo resolvemos.\n\nPara pedir un reembolso: ${legalOwnerText()}.`;
+  return `Política de reembolsos.\n\nCompras en una tienda: la venta es entre vos y el vendedor. Los cambios, devoluciones y reembolsos de productos los define cada tienda, siempre respetando tus derechos como consumidor (por ejemplo, reclamar por productos defectuosos, distintos a lo ofrecido o no entregados). Para reclamar, escribile directamente a la tienda por WhatsApp. ${PLATFORM.name} no cobra las compras, por eso no puede devolver ese dinero, pero puede ayudar a contactar a la tienda o pausarla si hay denuncias fundadas.\n\nPlanes de ${PLATFORM.name} (para quienes administran una tienda): si contratás un plan pago y todavía no lo usaste, podés pedir el reembolso completo dentro de los 7 días de la primera contratación. Pasado ese plazo no hay reembolso del período ya abonado, pero tu plan sigue activo hasta que venza y podés cancelar la renovación cuando quieras. Si por un error nuestro no pudiste usar el servicio, escribinos y lo resolvemos.\n\nPara pedir un reembolso: ${legalOwnerText()}.`;
 }
 function viewLegal(kind){
-  const priv = `Política de privacidad.\n\nResponsable: ${legalOwnerText()}.\n\n1. Qué datos guardamos:\n• Si entrás con Google: tu nombre, correo y foto de perfil, para identificarte.\n• Si sos cliente de una tienda: nombre, teléfono, dirección o ubicación que cargues, y tus pedidos.\n• Si sos dueño de tienda: los datos de tu negocio, productos, pedidos y clientes.\n\n2. Para qué: para que la tienda funcione (tomar y entregar pedidos, contactarte por WhatsApp, dar soporte y moderar abusos). No vendemos tus datos ni mostramos publicidad.\n\n3. Quién los ve: el vendedor de la tienda donde comprás ve tus datos de cliente. El administrador de la plataforma puede ver datos de todas las tiendas solo para soporte y moderación.\n\n4. Servicios de terceros que usamos: Supabase (base de datos y archivos, servidores en Brasil), Google (inicio de sesión y tipografías: al abrir la página Google puede recibir tu dirección IP), jsDelivr y cdnjs (bibliotecas de código) y WhatsApp (los mensajes salen por su servicio y siguen sus reglas).\n\n5. En tu dispositivo: guardamos en tu navegador (almacenamiento local) tu sesión, tus datos de pedido y una copia del catálogo para que cargue más rápido. No usamos cookies de publicidad ni rastreo de terceros. Contamos visitas y clics a productos de forma anónima, sin identificarte.\n\n6. Tus derechos: podés ver y corregir tus datos desde tu cuenta, y borrarlos con el botón "Borrar mis datos" (en tu registro de cliente). Los pedidos ya hechos pueden conservarse para el registro contable de la tienda. Los dueños de tienda pueden pedir el cierre de su cuenta y la eliminación de su tienda escribiendo al contacto de arriba.\n\n7. Menores: el servicio es para mayores de 18 años.\n\n8. Seguridad: usamos conexiones cifradas y control de acceso por tienda, pero ningún sistema es 100% seguro. Si detectamos un incidente que te afecte, te avisaremos.\n\n9. Cambios: si cambiamos esta política, publicaremos la nueva versión en esta página.`;
+  const priv = `Política de privacidad.\n\nResponsable: ${legalOwnerText()}.\n\n1. Qué datos guardamos:\n• Si entrás con Google: tu nombre, correo y foto de perfil, para identificarte.\n• Si sos cliente de una tienda: nombre, teléfono, dirección o ubicación que cargues, y tus pedidos.\n• Si administrás una tienda: los datos de tu negocio, productos, pedidos y clientes.\n\n2. Para qué: para que la tienda funcione (tomar y entregar pedidos, contactarte por WhatsApp, dar soporte y moderar abusos). No vendemos tus datos ni mostramos publicidad.\n\n3. Quién los ve: el vendedor de la tienda donde comprás ve tus datos de cliente. El administrador de la plataforma puede ver datos de todas las tiendas solo para soporte y moderación.\n\n4. Servicios de terceros que usamos: Supabase (base de datos y archivos, servidores en Brasil), Google (inicio de sesión y tipografías: al abrir la página Google puede recibir tu dirección IP), jsDelivr y cdnjs (bibliotecas de código) y WhatsApp (los mensajes salen por su servicio y siguen sus reglas).\n\n5. En tu dispositivo: guardamos en tu navegador (almacenamiento local) tu sesión, tus datos de pedido y una copia del catálogo para que cargue más rápido. No usamos cookies de publicidad ni rastreo de terceros. Contamos visitas y clics a productos de forma anónima, sin identificarte.\n\n6. Tus derechos: podés ver y corregir tus datos desde tu cuenta, y borrarlos con el botón "Borrar mis datos" (en tu registro de cliente). Los pedidos ya hechos pueden conservarse para el registro contable de la tienda. Quienes administran una tienda pueden pedir el cierre de su cuenta y la eliminación de su tienda escribiendo al contacto de arriba.\n\n7. Menores: el servicio es para mayores de 18 años.\n\n8. Seguridad: usamos conexiones cifradas y control de acceso por tienda, pero ningún sistema es 100% seguro. Si detectamos un incidente que te afecte, te avisaremos.\n\n9. Cambios: si cambiamos esta política, publicaremos la nueva versión en esta página.`;
   const txt = kind==='privacidad' ? priv : kind==='reembolsos' ? (PLATFORM.refunds || defaultRefunds()) : ((PLATFORM.terms || defaultTerms()) + refTermsText());
   const ttl = kind==='privacidad' ? 'Política de privacidad' : kind==='reembolsos' ? 'Política de reembolsos' : 'Términos de uso';
   return `${STORE ? renderHeader() : platHeader()}<div class="container section"><div class="form-card"><h2 style="margin-top:0;">${ttl}</h2>
@@ -6151,7 +6163,7 @@ function viewStoreNotFound(){
 function viewNotReady(){
   return `${renderHeader()}<div class="container section"><div class="form-card" style="text-align:center; max-width:520px; margin:0 auto;">
     <div style="font-size:44px;">🚧</div><h2>${escapeHtml(STORE.name)}</h2><p class="hint">Esta tienda se está preparando. ¡Volvé pronto!</p>
-    <button class="btn btn-outline btn-sm" onclick="adminGoogle()">Soy el dueño</button></div></div>${renderFooter()}`;
+    <button class="btn btn-outline btn-sm" onclick="adminGoogle()">Administro esta tienda</button></div></div>${renderFooter()}`;
 }
 function lockedView(title){
   return `${renderHeader()}<div class="container section"><div class="form-card" style="text-align:center;">
@@ -6193,7 +6205,7 @@ async function reportStore(){
 const SUP = {stores:[], plans:[], payments:[], reports:[], q:'', st:'todos'};
 function viewSuper(tab){
   if(!AUTH_USER) return viewCrear();
-  if(!ROLE.platform) return `${platHeader()}<div class="container section"><div class="form-card" style="text-align:center;"><h2>Sin permiso</h2><p class="hint">Esta cuenta no es administradora de la plataforma.</p></div></div>`;
+  if(!ROLE.platform) return `${platHeader()}<div class="container section"><div class="form-card" style="text-align:center;"><h2>Sin permiso</h2><p class="hint">Esta cuenta no tiene permisos de administración de la plataforma.</p></div></div>`;
   tab = tab || 'tiendas';
   const tabs = [['tiendas','🏪 Tiendas'],['planes','💎 Planes'],['pagos','💰 Pagos'],['uso','📊 Uso'],['denuncias','🚩 Denuncias'],['ajustes','⚙️ Ajustes']];
   return `${platHeader()}<div class="container section">
