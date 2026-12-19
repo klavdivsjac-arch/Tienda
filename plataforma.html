@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>Catalogo_de_ventas_v61_2026-12-18_2350</title>
+<title>Catalogo_de_ventas_v62_2026-12-19_0835</title>
 <link rel="manifest" id="pwa-manifest">
 <meta name="theme-color" content="#F5F6F8">
 <meta name="description" content="Mirá los productos y pedí por WhatsApp.">
@@ -5927,7 +5927,7 @@ function trackLoadOnce(){
    - Sin ese parámetro se muestra la página de la plataforma (crear tienda,
      mis tiendas y el panel del administrador general).
    ========================================================================= */
-const APP_VERSION = 'v61'; const APP_VERSION_FULL = 'v61 · 18/12/2026 23:50';
+const APP_VERSION = 'v62'; const APP_VERSION_FULL = 'v62 · 19/12/2026 08:35';
 function appVerHtml(){ return `<div style="opacity:.55; font-size:11px; margin-top:4px;">Versión ${APP_VERSION_FULL}</div>`; }
 const FEATURE_DEFS = [
   ['banner','📢 Banner de publicidad'],['welcome','👋 Pantalla de bienvenida'],
@@ -6666,6 +6666,15 @@ async function authReturnCheck(){
   if(s) return true;
   let slug = ''; try{ const p = JSON.parse(sessionStorage.getItem('mt_pending')||'null'); slug = (p && p.slug) || ''; }catch(e){}
   const A = window.AUTH_RET || {};
+  if(/already been used|already used/i.test((A.err||'')+' '+why)){
+    /* El aviso de Google/Supabase llegó dos veces (doble retorno): suele haber una sesión válida de la primera. */
+    try{ await new Promise(r=>setTimeout(r,1200)); const r2 = await sb.auth.getSession(); if(r2 && r2.data && r2.data.session) return true; }catch(e){}
+    if(!slug){ try{ slug = localStorage.getItem('mt_last_slug')||''; }catch(e){} }
+    if(!/^[a-z0-9][a-z0-9-]{2,29}$/.test(slug)) slug = '';
+    try{ sessionStorage.removeItem('mt_pending'); }catch(e){}
+    location.replace(location.origin+location.pathname+(slug?'?t='+slug:''));
+    return false;
+  }
   const detail = ['Motivo: '+(A.err||why||'no se pudo iniciar la sesión'), 'Dato de seguridad del navegador: '+(A.verifier===null?'?':(A.verifier?'sí':'NO')), 'App instalada: '+(A.standalone?'sí':'no'), 'Navegador: '+(A.ua||'').slice(0,120)].join('\n');
   document.getElementById('app').innerHTML = `<div style="max-width:440px;margin:40px auto;padding:20px;font-family:sans-serif;text-align:center;">
     <div style="font-size:42px;">⚠️</div><h2 style="margin:8px 0;">No se pudo completar el ingreso</h2>
