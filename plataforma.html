@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>Catalogo_de_ventas_v59_2026-12-18_2338</title>
+<title>Catalogo_de_ventas_v61_2026-12-18_2350</title>
 <link rel="manifest" id="pwa-manifest">
 <meta name="theme-color" content="#F5F6F8">
 <meta name="description" content="Mirá los productos y pedí por WhatsApp.">
@@ -3568,9 +3568,9 @@ function viewCarrito(){
           </div>
         </div>
         ${needLogin ? `<div style="border:1.5px dashed var(--teal-dark,#0f6b63); border-radius:14px; padding:14px; margin-top:14px; text-align:center;">
-          <strong>Para confirmar tu pedido, entrá con Google</strong>
+          <strong>${AUTH_USER ? 'Completá tus datos para confirmar tu pedido' : 'Para confirmar tu pedido, entrá con Google'}</strong>
           <p class="hint" style="margin:4px 0 10px;">Lo hacés una sola vez y tus próximos pedidos se completan solos.</p>
-          <button type="button" class="btn btn-primary btn-block" onclick="window.__afterReg='#/carrito'; customerGoogle(this)">${GOOGLE_G} Continuar con Google</button>
+          ${AUTH_USER ? `<button type="button" class="btn btn-primary btn-block" onclick="window.__afterReg='#/carrito'; navigate('#/registro')">✍️ Completar mis datos</button>` : `<button type="button" class="btn btn-primary btn-block" onclick="window.__afterReg='#/carrito'; customerGoogle(this)">${GOOGLE_G} Continuar con Google</button>`}
         </div>` : ''}
         <div ${needLogin ? 'style="display:none"' : ''}>
         ${items.some(i=>i.preorder) ? `<div class="form-card" style="background:#efe9ff; border:1px solid #d6c9ff; margin-top:12px;"><span class="hint" style="color:#3d2f99;">Tu pedido incluye productos en preventa. Se entregan desde el ${fmtDay(items.filter(i=>i.preorder).map(i=>i.availableFrom).sort().pop())}. Te vamos a contactar por WhatsApp para coordinar el pago por adelantado.</span></div>` : ''}
@@ -5927,7 +5927,7 @@ function trackLoadOnce(){
    - Sin ese parámetro se muestra la página de la plataforma (crear tienda,
      mis tiendas y el panel del administrador general).
    ========================================================================= */
-const APP_VERSION = 'v59'; const APP_VERSION_FULL = 'v59 · 18/12/2026 23:38';
+const APP_VERSION = 'v61'; const APP_VERSION_FULL = 'v61 · 18/12/2026 23:50';
 function appVerHtml(){ return `<div style="opacity:.55; font-size:11px; margin-top:4px;">Versión ${APP_VERSION_FULL}</div>`; }
 const FEATURE_DEFS = [
   ['banner','📢 Banner de publicidad'],['welcome','👋 Pantalla de bienvenida'],
@@ -6646,7 +6646,7 @@ async function resumeAfterOAuth(){
   try{
     if(getSlug()) return false;
     let p = null; try{ p = JSON.parse(sessionStorage.getItem('mt_pending')||'null'); }catch(e){}
-    if(!/[?&]code=/.test(location.search)) return false;
+    if(!(window.AUTH_RET && AUTH_RET.code) && !/[?&]code=/.test(location.search)) return false;
     let slug = (p && p.slug) || ''; let hash = (p && p.hash) || '';
     if(!slug){ try{ slug = localStorage.getItem('mt_last_slug')||''; }catch(e){} if(!/^[a-z0-9][a-z0-9-]{2,29}$/.test(slug)) return false; hash = '#/registro-ok'; }
     await sb.auth.getSession();
