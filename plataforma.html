@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>Catalogo_de_ventas_v62_2026-12-19_0835</title>
+<title>Catalogo_de_ventas_v63_2026-12-19_0957</title>
 <link rel="manifest" id="pwa-manifest">
 <meta name="theme-color" content="#F5F6F8">
 <meta name="description" content="Mirá los productos y pedí por WhatsApp.">
@@ -2330,7 +2330,10 @@ async function setupPWA(){
 function checkAdminFromUrl(){ /* el acceso de administrador ahora es con Google (ver syncAuth) */ }
 function baseUrl(){ return location.origin + location.pathname + (STORE ? '?t=' + STORE.slug : ''); }
 function hasValidBase(){ return !!baseUrl(); }
-function publicLink(){ return baseUrl(); }
+function publicLink(){
+  try{ if(PLATFORM.share_base && STORE && STORE.slug && !previewMode) return PLATFORM.share_base + '/' + STORE.slug; }catch(e){}
+  return baseUrl();
+}
 
 /* ---------------- router ---------------- */
 function navigate(hash){
@@ -3129,7 +3132,13 @@ async function prepShare(){
 // Comparte la foto de la tienda junto con el link (así en WhatsApp sale la imagen y no solo el link).
 async function shareStore(){
   const url = publicLink(); const title = CONFIG.businessName;
-  const text = 'Mirá el catálogo de ' + title + ' 👇\n' + url;
+  const slogan = (CONFIG.tagline||'').trim();
+  const text = '*' + title + '* 👇\n' + (slogan ? slogan + '\n' : '') + 'Mirá el catálogo y pedí desde tu celular:\n' + url;
+  const cardLink = !!PLATFORM.share_base;
+  if(cardLink){
+    try{ if(navigator.share){ await navigator.share({text}); return; } }catch(e){ if(e && e.name==='AbortError') return; console.warn(e); }
+    copyText(text); toast('Mensaje copiado.'); return;
+  }
   try{
     if(!SHARE_FILE) await prepShare();
     if(SHARE_FILE && navigator.canShare && navigator.canShare({files:[SHARE_FILE]})){
@@ -5927,7 +5936,7 @@ function trackLoadOnce(){
    - Sin ese parámetro se muestra la página de la plataforma (crear tienda,
      mis tiendas y el panel del administrador general).
    ========================================================================= */
-const APP_VERSION = 'v62'; const APP_VERSION_FULL = 'v62 · 19/12/2026 08:35';
+const APP_VERSION = 'v63'; const APP_VERSION_FULL = 'v63 · 19/12/2026 09:57';
 function appVerHtml(){ return `<div style="opacity:.55; font-size:11px; margin-top:4px;">Versión ${APP_VERSION_FULL}</div>`; }
 const FEATURE_DEFS = [
   ['banner','📢 Banner de publicidad'],['welcome','👋 Pantalla de bienvenida'],
@@ -5957,7 +5966,7 @@ function slugify(s){ return String(s||'').toLowerCase().normalize('NFD').replace
 async function loadPlatform(){
   try{
     const [a,b] = await Promise.all([ sb.from('platform_settings').select('key,value'), sb.from('plans').select('*').order('sort') ]);
-    (a.data||[]).forEach(r=>{ if(r.key==='referrals') PLATFORM.referrals = r.value||{}; if(r.key==='store_limits') PLATFORM.store_limits = r.value||{}; if(r.key==='brand') Object.assign(PLATFORM, r.value||{}); if(r.key==='terms'){ PLATFORM.terms = (r.value&&r.value.text)||''; PLATFORM.refunds = (r.value&&r.value.refunds)||''; } });
+    (a.data||[]).forEach(r=>{ if(r.key==='referrals') PLATFORM.referrals = r.value||{}; if(r.key==='store_limits') PLATFORM.store_limits = r.value||{}; if(r.key==='share' && r.value && /^https:\/\/[^\s]+$/.test(r.value.base||'')) PLATFORM.share_base = String(r.value.base).replace(/\/+$/,''); if(r.key==='brand') Object.assign(PLATFORM, r.value||{}); if(r.key==='terms'){ PLATFORM.terms = (r.value&&r.value.text)||''; PLATFORM.refunds = (r.value&&r.value.refunds)||''; } });
     const all = b.data || [];
     PUBLIC_PLANS = all.filter(p=>p.is_active && p.is_public);
     PLAN_FREE = all.find(p=>p.slug==='semilla') || null;
