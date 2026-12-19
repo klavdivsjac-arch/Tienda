@@ -47,6 +47,12 @@ jobs:
             echo "$PASS" > clave/KEYSTORE_PASSWORD.txt
             echo "alias: catalogo" > clave/LEEME.txt
           fi
+      - name: Preparar configuración (toma los archivos de la carpeta tienda-apk)
+        run: |
+          cp tienda-apk/twa-manifest.json ./twa-manifest.json
+          RAW="https://raw.githubusercontent.com/klavdivsjac-arch/Tienda/main/tienda-apk/"
+          sed -i -E "/iconUrl|maskableIconUrl|webManifestUrl/ s#https://klavdivsjac-arch.github.io/Tienda/#${RAW}#g" twa-manifest.json
+          cat twa-manifest.json
       - name: Construir APK
         run: |
           yes "" | bubblewrap update --skipVersionUpgrade --manifest=./twa-manifest.json || true
