@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>Catalogo_de_ventas_v56_2026-12-18_1959</title>
+<title>Catalogo_de_ventas_v59_2026-12-18_2338</title>
 <link rel="manifest" id="pwa-manifest">
 <meta name="theme-color" content="#F5F6F8">
 <meta name="description" content="Mirá los productos y pedí por WhatsApp.">
@@ -263,6 +263,19 @@ table.admin-table th{background:var(--paper-2); font-size:11.5px; text-transform
 .item-unavailable{background:var(--coral-tint); border:1px solid #E8B8AC; border-radius:10px; padding:10px; margin-top:6px; font-size:13px; color:#8A2A1C;}
 .wa-float{position:fixed; bottom:calc(82px + env(safe-area-inset-bottom)); left:16px; width:58px; height:58px; border-radius:50%; background:var(--whatsapp); color:#fff; display:flex; align-items:center; justify-content:center; font-size:28px; box-shadow:var(--shadow-lift); z-index:60;}
 .preview-exit{position:fixed; top:14px; right:14px; z-index:70; background:var(--ink); color:#fff; border:none; border-radius:999px; padding:9px 14px; font-size:12.5px; font-weight:700; box-shadow:var(--shadow-lift); cursor:pointer; display:flex; align-items:center; gap:6px;}
+#pdf-view{position:fixed; inset:0; z-index:9998; background:#fff; overflow:auto; color:#222;}
+.pdf-bar{position:sticky; top:0; background:#fff; padding:10px 12px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; border-bottom:1px solid #ddd;}
+.pdf-page{max-width:780px; margin:0 auto; padding:16px;}
+.pdf-head{display:flex; gap:12px; align-items:center; border-bottom:2px solid #222; padding-bottom:10px; margin-bottom:6px;}
+.pdf-head h1{margin:0; font-size:24px;}
+.pdf-sub{font-size:12px; color:#555;}
+.pdf-cat{font-size:17px; margin:16px 0 6px; padding:4px 8px; background:#f3efe6; border-radius:6px; break-after:avoid;}
+.pdf-row{display:flex; gap:10px; align-items:center; padding:6px 0; border-bottom:1px solid #eee; break-inside:avoid;}
+.pdf-row img,.pdf-noimg{width:60px; height:60px; object-fit:cover; border-radius:8px; flex:0 0 60px; background:#f3f3f3;}
+.pdf-info{flex:1; min-width:0;} .pdf-name{font-weight:700; font-size:14px;} .pdf-price{font-weight:800; font-size:14px; white-space:nowrap;}
+.pdf-foot{margin-top:16px; font-size:11px; color:#777; text-align:center;}
+@media print{ body > *:not(#pdf-view){display:none !important;} #pdf-view{position:static; overflow:visible;} .pdf-bar{display:none !important;} }
+.photo-note{font-size:11px; color:var(--ink-soft,#777); line-height:1.3; margin:3px 0 0;}
 .sw-bar{height:8px; background:#eadfc9; border-radius:99px; overflow:hidden; max-width:520px; margin:0 auto;}
 #sw-fill{height:100%; width:33%; background:var(--mango,#f2a516); transition:width .3s;}
 .wz-card{max-width:560px; margin:0 auto;}
@@ -1707,6 +1720,31 @@ function backupZoneHtml(){
   </div>`;
 }
 
+
+/* ===================== v57: catálogo en PDF ===================== */
+function catalogPdf(){
+  if(!feat('catalog_pdf')){ toast('El catálogo en PDF está disponible en planes superiores.'); return; }
+  const items = Object.values(PRODUCTS).filter(p=>p && p.status!=='pausado').sort((a,b)=>String(a.categoryName||a.category||'').localeCompare(String(b.categoryName||b.category||'')) || String(a.name).localeCompare(String(b.name)));
+  if(!items.length){ toast('Todavía no hay productos para el catálogo.'); return; }
+  const groups = {}; items.slice(0,400).forEach(p=>{ const c = catInfo(p.category); const k = (c.icon||'')+' '+(c.name||''); (groups[k] = groups[k]||[]).push(p); });
+  const priceOf = p=>{ if(!hasPrice(p)) return 'Consultar'; const hv = p.variants && p.variants.length; const mn = hv ? Math.min(p.price, ...p.variants.map(v=>p.price+(Number(v.priceDelta)||0))) : p.price; return (hv?'Desde ':'')+money(mn); };
+  const logo = CONFIG.logo && isImgSrc(CONFIG.logo) ? `<img src="${escapeHtml(CONFIG.logo)}" style="height:54px;border-radius:10px;" alt="">` : `<span style="font-size:40px;">${escapeHtml(CONFIG.logo||'🏪')}</span>`;
+  const body = Object.keys(groups).map(g=>`<h2 class="pdf-cat">${escapeHtml(g)}</h2>`+groups[g].map(p=>{ const im = p.thumb || (p.images && p.images[0]); const ok = im && im!==PLACEHOLDER_IMG && isImgSrc(im);
+    return `<div class="pdf-row">${ok?`<img src="${escapeHtml(im)}" alt="">`:'<div class="pdf-noimg"></div>'}<div class="pdf-info"><div class="pdf-name">${escapeHtml(p.name)}${p.status==='agotado'?' <em>(sin stock)</em>':''}</div>${p.unit?`<div class="pdf-sub">${escapeHtml(p.unit)}</div>`:''}${p.description?`<div class="pdf-sub">${escapeHtml(String(p.description).slice(0,110))}</div>`:''}</div><div class="pdf-price">${escapeHtml(priceOf(p))}</div></div>`; }).join('')).join('');
+  const old = document.getElementById('pdf-view'); if(old) old.remove();
+  const d = document.createElement('div'); d.id = 'pdf-view';
+  d.innerHTML = `<div class="pdf-bar"><button class="btn btn-mango" onclick="window.print()">📄 Guardar como PDF</button><button class="btn btn-outline" onclick="document.getElementById('pdf-view').remove()">✕ Cerrar</button><span class="hint">En la pantalla que se abre elegí «Guardar como PDF».</span></div>
+    <div class="pdf-page"><div class="pdf-head">${logo}<div><h1>${escapeHtml(CONFIG.businessName||'')}</h1>${CONFIG.tagline?`<div class="pdf-sub">${escapeHtml(CONFIG.tagline)}</div>`:''}<div class="pdf-sub">💬 WhatsApp: ${escapeHtml(String(CONFIG.whatsapp||''))} · Actualizado: ${new Date().toLocaleDateString('es-PY')}</div></div></div>${body}${photoNoteOn()?`<div class="pdf-foot" style="margin-top:10px;">ℹ️ ${escapeHtml(photoNoteText())}</div>`:''}<div class="pdf-foot">Catálogo online: ${escapeHtml(location.origin+location.pathname+'?t='+(STORE?STORE.slug:''))}</div></div>`;
+  document.body.appendChild(d); window.scrollTo(0,0);
+}
+
+
+/* ===================== v58: aviso de fotos ilustrativas ===================== */
+const PHOTO_NOTE_DEFAULT = 'Las fotos son ilustrativas. El producto real puede variar levemente.';
+function photoNoteText(){ return (CONFIG && String(CONFIG.photoNoteText||'').trim()) || PHOTO_NOTE_DEFAULT; }
+function photoNoteOn(){ return !(CONFIG && CONFIG.photoNoteOff); }
+function photoNoteHtml(style){ return photoNoteOn() ? `<div class="photo-note" style="${style||''}">ℹ️ ${escapeHtml(photoNoteText())}</div>` : ''; }
+
 /* ===================== v47: idiomas por tienda ===================== */
 const LANGS = {es:'Español', pt:'Português', en:'English', gn:'Avañe’ẽ (Guaraní, borrador)'};
 // [español, portugués, inglés]  (el guaraní queda en I18N_GN: primer borrador, hay que revisarlo con alguien que lo hable)
@@ -2224,14 +2262,31 @@ window.addEventListener('beforeinstallprompt', (e)=>{
   e.preventDefault();
   deferredInstallPrompt = e;
 });
+function isStandalone(){ try{ return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone===true; }catch(e){ return false; } }
 function triggerInstall(){
   if(deferredInstallPrompt){
     deferredInstallPrompt.prompt();
     deferredInstallPrompt.userChoice.finally(()=>{ deferredInstallPrompt = null; });
   }else{
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    toast(ios ? 'En el iPhone: tocá el botón Compartir y elegí "Agregar a pantalla de inicio".' : 'Abrí el menú (⋮) de tu navegador y elegí "Instalar app" o "Agregar a pantalla de inicio".');
+    const old = document.getElementById('inst-help'); if(old) old.remove();
+    const d = document.createElement('div'); d.id = 'inst-help';
+    d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+    d.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:380px;width:100%;padding:20px;"><h3 style="margin-top:0;">📲 Instalar en tu celular</h3>${ios
+      ? '<ol style="padding-left:20px;line-height:1.8;"><li>Tocá el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba) de Safari.</li><li>Elegí <b>«Agregar a pantalla de inicio»</b>.</li></ol>'
+      : '<ol style="padding-left:20px;line-height:1.8;"><li>Tocá el menú <b>⋮</b> de tu navegador (arriba a la derecha).</li><li>Elegí <b>«Instalar app»</b> o <b>«Agregar a pantalla de inicio»</b>.</li></ol>'}<button class="btn btn-mango btn-block" onclick="document.getElementById('inst-help').remove()">Entendido</button></div>`;
+    document.body.appendChild(d);
   }
+}
+function installBarHtml(){
+  try{
+    if(!STORE || adminSession || isStandalone()) return '';
+    const k = 'mt_inst_'+STORE.id;
+    if(localStorage.getItem(k+'_no')) return '';
+    if(!sessionStorage.getItem(k+'_c')){ sessionStorage.setItem(k+'_c','1'); localStorage.setItem(k, String((Number(localStorage.getItem(k)||0))+1)); }
+    if(Number(localStorage.getItem(k)||0) < 2) return '';
+    return `<div id="inst-bar" style="margin:10px 16px 0; padding:10px 12px; border-radius:12px; background:#fff8e6; border:1px solid #f0d9a0; display:flex; align-items:center; gap:8px; font-size:14px;"><span style="flex:1;">📲 Instalá este catálogo en tu celular para entrar más rápido.</span><button class="btn btn-mango btn-sm" onclick="triggerInstall()">Instalar</button><button class="btn btn-outline btn-sm" aria-label="Cerrar" onclick="try{localStorage.setItem('${k}_no','1')}catch(e){} document.getElementById('inst-bar').remove()">✕</button></div>`;
+  }catch(e){ return ''; }
 }
 // Icono cuadrado (PNG) a partir del logo de la tienda; si no hay logo, usa el emoji.
 async function pwaIcon(size, padRatio){
@@ -3054,6 +3109,8 @@ function storeActionsHtml(){
     ${openBadgeHtml()}
     <a class="sa-tile sa-wa" href="${waLink(CONFIG.whatsapp, msg)}" target="_blank"><span class="ic">💬</span>WhatsApp</a>
     <button type="button" class="sa-tile sa-share" onclick="shareStore()"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg></span>Compartir</button>
+    ${isStandalone() ? '' : `<button type="button" class="sa-tile" onclick="triggerInstall()"><span class="ic">📲</span>Instalar</button>`}
+    ${feat('catalog_pdf') ? `<button type="button" class="sa-tile" onclick="catalogPdf()"><span class="ic">📄</span>PDF</button>` : ''}
     ${CONFIG.mapsLink ? `<a class="sa-tile sa-map" href="${escapeHtml(CONFIG.mapsLink)}" target="_blank" rel="noopener"><span class="ic">📍</span>Ubicación</a>` : ''}
   </div>`;
 }
@@ -3128,6 +3185,7 @@ function viewCatalogo(query){
         ${usedCats.map(c=>`<div class="chip ${cat===c?'active':''}" onclick="navigate('#/?cat=${c}')">${catInfo(c).icon} ${catInfo(c).name}</div>`).join('')}
       </div>` : ''}
     </div>
+    ${installBarHtml()}
     ${wlBannerHtml()}
     ${BANNERS.items.length ? `<div class="section" style="padding-bottom:0;">${bannerHtml(BANNERS.items, BANNERS.effect)}</div>` : ''}
     <div class="section">
@@ -3278,6 +3336,7 @@ function viewProducto(id){
         </div>
         ${wsTierBox(p)}
         ${p.description ? `<div class="pd-desc-clamp">${escapeHtml(p.description)}</div>` : ''}
+        ${isService(p) ? '' : photoNoteHtml()}
         ${hasVariants ? `
         <div class="pill-select" style="margin:6px 0;">
           ${p.variants.map(v=>`<div class="pill-opt ${v.name===window.__pdVariant?'sel':''}" style="font-size:11.5px; padding:6px 11px;" onclick="window.__pdVariant='${escapeHtml(v.name).replace(/'/g,"\\'")}'; resetFlavors(); render();">${escapeHtml(v.name)} · ${money(p.price+(Number(v.priceDelta)||0))}</div>`).join('')}
@@ -3523,6 +3582,7 @@ function viewCarrito(){
           <div class="form-row"><label>¿Cuándo lo querés? (opcional)</label><input class="field" name="deliveryTime" type="datetime-local"></div>
           <div class="form-row"><label>Notas (opcional)</label><textarea class="field" name="notes" placeholder="Ej: dirección, referencias, etc."></textarea></div>
         </form>
+        ${photoNoteHtml('text-align:center; margin:0 0 10px;')}
         ${(adminSession||sellerSession) ? `<p class="hint" style="text-align:center; border:1.5px dashed var(--line); border-radius:12px; padding:10px;">🛠️ Estás como administrador: no podés hacer pedidos en tu propia tienda. Para probar, cerrá sesión o entrá desde otro celular.</p>` : `<button type="button" class="btn btn-mango btn-block" onclick="submitCheckout(this)">✅ Confirmar pedido</button>`}
         </div>
       </div>
@@ -3987,6 +4047,10 @@ function viewAdminTienda(){
           <select class="field" name="defaultGallery" id="dg-gal">${galleryOptionsHtml(defaultGalleryOk())}</select>
           <p class="hint">Los productos nuevos arrancan con esta vista (en cada producto podés elegir otra). Para cambiar los que ya cargaste:</p>
           <button type="button" class="btn btn-outline btn-sm" onclick="applyGalleryToAll()">Aplicar a todos mis productos</button></div>
+        <div class="form-row"><label>Aviso de fotos ilustrativas</label>
+          <label style="display:flex; gap:8px; align-items:center; font-weight:600;"><input type="checkbox" name="photoNoteOn" ${photoNoteOn()?'checked':''}> Mostrar el aviso (ficha del producto, carrito y PDF)</label>
+          <input class="field" name="photoNoteText" maxlength="160" placeholder="${escapeHtml(PHOTO_NOTE_DEFAULT)}" value="${escapeHtml(CONFIG.photoNoteText||'')}" style="margin-top:6px;">
+          <p class="hint">Dejalo vacío para usar el texto de siempre. Podés escribir el tuyo.</p></div>
         <div class="form-row"><label>Slogan (aparece debajo del nombre)</label><input class="field" name="tagline" maxlength="60" placeholder="Ej: El helado más cremoso de la ciudad" value="${escapeHtml(CONFIG.tagline||'')}"></div>
         <div class="form-row"><label>Ubicación del local (link de Google Maps)</label><input class="field" name="mapsLink" type="url" placeholder="https://maps.app.goo.gl/..." value="${escapeHtml(CONFIG.mapsLink||'')}">
           <p class="hint">En Google Maps buscá tu local, tocá "Compartir" y "Copiar link". Pegalo acá y aparece el botón "📍 Ubicación" en la tienda. Dejalo vacío para ocultarlo.</p>
@@ -4028,6 +4092,8 @@ async function submitTienda(ev){
   updated.description = f.get('description');
   updated.tagline = (f.get('tagline')||'').trim();
   updated.defaultGallery = galleryAllowed(f.get('defaultGallery')) ? f.get('defaultGallery') : 'classic';
+  updated.photoNoteOff = !f.get('photoNoteOn');
+  updated.photoNoteText = (f.get('photoNoteText')||'').trim().slice(0,160);
   updated.lang = LANGS[f.get('lang')] ? f.get('lang') : 'es';
   { let m=(f.get('mapsLink')||'').trim(); if(m && !/^https?:\/\//i.test(m)) m='https://'+m; updated.mapsLink = m; }
   updated.openMode = f.get('openMode')||'hidden';
@@ -5861,7 +5927,7 @@ function trackLoadOnce(){
    - Sin ese parámetro se muestra la página de la plataforma (crear tienda,
      mis tiendas y el panel del administrador general).
    ========================================================================= */
-const APP_VERSION = 'v56'; const APP_VERSION_FULL = 'v56 · 18/12/2026 19:59';
+const APP_VERSION = 'v59'; const APP_VERSION_FULL = 'v59 · 18/12/2026 23:38';
 function appVerHtml(){ return `<div style="opacity:.55; font-size:11px; margin-top:4px;">Versión ${APP_VERSION_FULL}</div>`; }
 const FEATURE_DEFS = [
   ['banner','📢 Banner de publicidad'],['welcome','👋 Pantalla de bienvenida'],
@@ -5869,7 +5935,7 @@ const FEATURE_DEFS = [
   ['services','📣 Servicios / publicidad'],['coupons','🏷️ Cupones de descuento'],['delivery_zones','🚚 Zonas de entrega'],
   ['login_optional','👤 Registro de clientes (opcional)'],['login_required','🔒 Registro obligatorio'],
   ['export_orders','⬇️ Exportar pedidos'],['remove_badge','✨ Sin el cartel "Hecho con Catálogo de ventas"'],['custom_domain','🌐 Dominio propio'],['priority_support','💬 Soporte prioritario'],
-  ['wholesale','🏭 Modo mayorista (escalas, mínimos, listas, stock)'],['sellers','🧑‍💼 Vendedores'],['credit','💳 Cuenta corriente'],['backup_cloud','☁️ Copia de seguridad en Google Drive']
+  ['wholesale','🏭 Modo mayorista (escalas, mínimos, listas, stock)'],['sellers','🧑‍💼 Vendedores'],['credit','💳 Cuenta corriente'],['backup_cloud','☁️ Copia de seguridad en Google Drive'],['catalog_pdf','📄 Catálogo en PDF para compartir']
 ];
 const LIMIT_DEFS = [
   ['max_products','📦 Productos','cantidad máxima'],['max_photos','🖼️ Fotos por producto','máximo 8'],
@@ -5902,6 +5968,7 @@ async function loadStore(slug){
     const {data, error} = await sb.from('stores').select('*, plan:plans(*)').eq('slug', slug).maybeSingle();
     if(error) throw error;
     if(!data){ STORE_STATE = 'notfound'; return; }
+    try{ if(!data.deleted_at) localStorage.setItem('mt_last_slug', data.slug||getSlug()); }catch(e){}
     STORE = data; PLAN = data.plan || null; STORE_STATE = data.deleted_at ? 'deleted' : 'ok';
     document.title = data.name;
   }catch(e){ console.error(e); STORE_STATE = 'notfound'; }
@@ -5998,9 +6065,15 @@ function planCardHtml(p, opts){
     <ul style="list-style:none; padding:0; margin:10px 0; font-size:13.5px; line-height:1.7;">${lines.join('')}</ul>
     ${opts.cta||''}</div>`;
 }
+function lostStoreBarHtml(){
+  try{
+    const s = localStorage.getItem('mt_last_slug')||''; if(!/^[a-z0-9][a-z0-9-]{2,29}$/.test(s)) return '';
+    return `<div style="margin:0 0 12px; padding:12px; border-radius:12px; background:#eef7f1; border:1px solid #bfe0cb; text-align:center;">¿Buscabas una tienda? <a href="${storeUrl(s)}"><b>Volver a la última tienda que visitaste</b></a><div class="hint" style="margin-top:4px;">Esta pantalla es para quienes quieren crear su propio catálogo.</div></div>`;
+  }catch(e){ return ''; }
+}
 function viewPlatLanding(){
   return `${platHeader()}
-  <div class="container section">${refBannerHtml()}
+  <div class="container section">${lostStoreBarHtml()}${refBannerHtml()}
     <div style="text-align:center; padding:26px 0 10px;">
       <h1 style="font-size:32px; line-height:1.15;">${escapeHtml(PLATFORM.tagline||'Creá tu catálogo online')}</h1>
       <p style="color:var(--ink-soft); max-width:520px; margin:10px auto 18px;">Subí tus productos, compartí tu link y recibí los pedidos por WhatsApp y en tu panel. Sin saber de computación, desde el celular.</p>
@@ -6572,10 +6645,12 @@ function render(){
 async function resumeAfterOAuth(){
   try{
     if(getSlug()) return false;
-    const p = JSON.parse(sessionStorage.getItem('mt_pending')||'null');
-    if(!p || !p.slug || !/[?&]code=/.test(location.search)) return false;
+    let p = null; try{ p = JSON.parse(sessionStorage.getItem('mt_pending')||'null'); }catch(e){}
+    if(!/[?&]code=/.test(location.search)) return false;
+    let slug = (p && p.slug) || ''; let hash = (p && p.hash) || '';
+    if(!slug){ try{ slug = localStorage.getItem('mt_last_slug')||''; }catch(e){} if(!/^[a-z0-9][a-z0-9-]{2,29}$/.test(slug)) return false; hash = '#/registro-ok'; }
     await sb.auth.getSession();
-    location.replace(storeUrl(p.slug) + (p.hash||''));
+    location.replace(storeUrl(slug) + (hash==='#/registro-ok' ? '' : hash));
     return true;
   }catch(e){ console.error(e); return false; }
 }
