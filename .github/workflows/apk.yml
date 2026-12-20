@@ -57,6 +57,7 @@ jobs:
         run: |
           yes "" | bubblewrap update --skipVersionUpgrade --manifest=./twa-manifest.json || true
           yes "" | bubblewrap build --skipPwaValidation
+          mv app-release-signed.apk Catalogo_de_ventas.apk
       - name: Huella SHA-256 y archivo assetlinks.json
         run: |
           FP=$(keytool -list -v -keystore android.keystore -alias catalogo -storepass "$BUBBLEWRAP_KEYSTORE_PASSWORD" | grep "SHA256:" | head -1 | sed 's/.*SHA256: *//')
@@ -77,8 +78,8 @@ jobs:
           cat salida/assetlinks.json
       - uses: actions/upload-artifact@v4
         with:
-          name: APK
+          name: Catalogo_de_ventas_APK
           path: |
-            app-release-signed.apk
+            Catalogo_de_ventas.apk
             salida/
             clave/
