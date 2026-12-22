@@ -51,12 +51,13 @@ jobs:
           echo "Revisando plataforma.html..."
           curl -f -I https://klavdivsjac-arch.github.io/Tienda/plataforma.html
           echo "Revisando manifest.webmanifest..."
-          curl -f https://klavdivsjac-arch.github.io/Tienda/manifest.webmanifest
+          curl -f https://klavdivsjac-arch.github.io/Tienda/tienda-apk/manifest.webmanifest
           echo "Revisando icon-512.png..."
-          curl -f -I https://klavdivsjac-arch.github.io/Tienda/icon-512.png
-      - name: Preparar configuración (toma los archivos de la carpeta tienda-apk)
+          curl -f -I https://klavdivsjac-arch.github.io/Tienda/tienda-apk/icon-512.png
+      - name: Preparar configuración (corrige las rutas a tienda-apk)
         run: |
           cp tienda-apk/twa-manifest.json ./twa-manifest.json
+          sed -i -E "/iconUrl|maskableIconUrl|webManifestUrl/ s#/Tienda/#/Tienda/tienda-apk/#g" twa-manifest.json
           cat twa-manifest.json
       - name: Construir APK
         run: |
