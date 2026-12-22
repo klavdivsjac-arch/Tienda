@@ -109,17 +109,19 @@ jobs:
           cat > prueba.sh <<'SH'
           adb install -r apkdl/Catalogo_de_ventas.apk
           adb logcat -c
-          echo "=========== ANDROID DEL TELEFONO VIRTUAL ==========="
+          echo "ANDROID DEL TELEFONO VIRTUAL:"
           adb shell getprop ro.build.version.release
-          echo "=========== ABRIR LA APP ==========="
+          echo "ABRIR LA APP:"
           adb shell am start -W -n io.github.klavdivsjacarch.catalogo/io.github.klavdivsjacarch.catalogo.LauncherActivity
           sleep 20
           adb logcat -d > logcat.txt
-          echo "=========== ERRORES DE LA APP ==========="
-          grep -n -E "FATAL EXCEPTION|Process: io.github|Caused by|AndroidRuntime|ActivityNotFound|SecurityException|ClassNotFound|InflateException|Resources\$NotFoundException" logcat.txt | head -60
-          echo "=========== NAVEGADORES DEL TELEFONO VIRTUAL ==========="
+          echo "RESUMEN DEL ERROR (si no sale nada, no hubo error):"
+          grep -E "FATAL EXCEPTION|Component class|Process: io.github" logcat.txt | head -10
+          echo "DETALLE:"
+          grep -E "Caused by|ActivityNotFound|ClassNotFound|InflateException" logcat.txt | grep -v -E "Gms|AiAi|Snapshot|SemanticLocation|keystore|Voice|People|Awareness|gsa" | head -15
+          echo "NAVEGADORES:"
           adb shell pm list packages | grep -i -E "chrome|browser" || echo "sin navegador"
-          echo "=========== FIN ==========="
+          echo "FIN"
           SH
           sed -i 's/^          //' prueba.sh
       - name: Abrir la app en un teléfono virtual
@@ -128,4 +130,11 @@ jobs:
           api-level: 34
           target: google_apis
           arch: x86_64
-          script: bash prueba.sh
+          script: bash prueba.sh | tee resultado.txt
+      - name: Mostrar resultado en el resumen
+        if: always()
+        run: |
+          echo '### Resultado de la prueba' >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          cat resultado.txt >> $GITHUB_STEP_SUMMARY || echo "sin resultado" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
