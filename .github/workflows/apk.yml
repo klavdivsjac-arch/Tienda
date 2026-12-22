@@ -52,6 +52,8 @@ jobs:
           cp tienda-apk/twa-manifest.json ./twa-manifest.json
           RAW="https://raw.githubusercontent.com/klavdivsjac-arch/Tienda/main/tienda-apk/"
           sed -i -E "/iconUrl|maskableIconUrl|webManifestUrl/ s#https://klavdivsjac-arch.github.io/Tienda/#${RAW}#g" twa-manifest.json
+          sed -i 's/"enableSiteSettingsShortcut": *false/"enableSiteSettingsShortcut": true/' twa-manifest.json
+          grep -n "enableSiteSettingsShortcut" twa-manifest.json
           cat twa-manifest.json
       - name: Construir APK
         run: |
