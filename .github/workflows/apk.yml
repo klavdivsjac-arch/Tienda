@@ -83,3 +83,40 @@ jobs:
             Catalogo_de_ventas.apk
             salida/
             clave/
+
+  probar:
+    needs: apk
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Catalogo_de_ventas_APK
+          path: apkdl
+      - name: Habilitar aceleración del teléfono virtual
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Escribir el guion de prueba
+        run: |
+          cat > prueba.sh <<'SH'
+          adb install -r apkdl/Catalogo_de_ventas.apk
+          adb logcat -c
+          adb shell monkey -p io.github.klavdivsjacarch.catalogo -c android.intent.category.LAUNCHER 1
+          sleep 20
+          adb logcat -d > logcat.txt
+          echo "=========== ERRORES DE LA APP ==========="
+          grep -n -E "FATAL EXCEPTION|Process: io.github|Caused by|AndroidRuntime|ActivityNotFound|SecurityException" logcat.txt | head -60
+          echo "=========== NAVEGADORES DEL TELEFONO VIRTUAL ==========="
+          adb shell pm list packages | grep -i -E "chrome|browser" || echo "sin navegador"
+          echo "=========== FIN ==========="
+          SH
+          sed -i 's/^          //' prueba.sh
+      - name: Abrir la app en un teléfono virtual
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          script: bash prueba.sh
