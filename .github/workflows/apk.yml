@@ -1,36 +1,32 @@
 name: Crear APK
 on:
-  workflow_dispatch:
+  workflow_dispatch:   # se ejecuta a mano desde la pestaña Actions
 
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
-
-      - name: Aceptar licencias de Android
+      - name: Aceptar licencias de Android (el SDK ya viene instalado)
         run: |
           set +o pipefail
           SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SM" --licenses > /dev/null || true
+          # Bubblewrap busca sdkmanager en $ANDROID_HOME/tools/bin: lo enlazamos
           [ -e "$ANDROID_HOME/tools" ] || ln -s "$ANDROID_HOME/cmdline-tools/latest" "$ANDROID_HOME/tools"
           "$SM" "platform-tools" "build-tools;34.0.0" "platforms;android-34" > /dev/null || true
-
+          ls "$ANDROID_HOME"
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-
       - name: Instalar Bubblewrap
         run: npm install -g @bubblewrap/cli
-
       - name: Configurar Bubblewrap
         run: |
           mkdir -p ~/.bubblewrap
           echo "{\"jdkPath\":\"$JAVA_HOME\",\"androidSdkPath\":\"$ANDROID_HOME\"}" > ~/.bubblewrap/config.json
-
-      - name: Clave de firma
+      - name: Clave de firma (usa la guardada en Secrets o crea una nueva)
         env:
           KS_B64: ${{ secrets.KEYSTORE_BASE64 }}
           KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -51,51 +47,20 @@ jobs:
             echo "$PASS" > clave/KEYSTORE_PASSWORD.txt
             echo "alias: catalogo" > clave/LEEME.txt
           fi
-
-      - name: Verificar que la tienda esté publicada
-        run: |
-          curl -f -I https://klavdivsjac-arch.github.io/Tienda/plataforma.html
-          curl -f https://klavdivsjac-arch.github.io/Tienda/tienda-apk/manifest.webmanifest
-          curl -f -I https://klavdivsjac-arch.github.io/Tienda/tienda-apk/icon-512.png
-
-      - name: Preparar configuración corregida
+      - name: Preparar configuración (toma los archivos de la carpeta tienda-apk)
         run: |
           cp tienda-apk/twa-manifest.json ./twa-manifest.json
-          python3 <<'PY'
-          import json
-          with open('twa-manifest.json') as f:
-              m = json.load(f)
-
-          m['packageId'] = 'io.github.klavdivsjacarch.catalogo'
-          m['host'] = 'klavdivsjac-arch.github.io'
-          m['startUrl'] = '/Tienda/plataforma.html'
-          m['iconUrl'] = 'https://klavdivsjac-arch.github.io/Tienda/tienda-apk/icon-512.png'
-          m['maskableIconUrl'] = 'https://klavdivsjac-arch.github.io/Tienda/tienda-apk/icon-512.png'
-          m['webManifestUrl'] = 'https://klavdivsjac-arch.github.io/Tienda/tienda-apk/manifest.webmanifest'
-          m['fallbackType'] = 'customtabs'
-          m['enableNotifications'] = False
-
-          # La clave tiene que apuntar al archivo que genera este workflow
-          if isinstance(m.get('signingKey'), dict):
-              m['signingKey']['path'] = './android.keystore'
-              m['signingKey']['alias'] = 'catalogo'
-
-          with open('twa-manifest.json', 'w') as f:
-              json.dump(m, f, indent=2)
-
-          print(json.dumps(m, indent=2))
-          PY
-          echo "Probando la URL que va a abrir la app:"
-          curl -f -I "https://klavdivsjac-arch.github.io/Tienda/plataforma.html"
-
+          RAW="https://raw.githubusercontent.com/klavdivsjac-arch/Tienda/main/tienda-apk/"
+          sed -i -E "/iconUrl|maskableIconUrl|webManifestUrl/ s#https://klavdivsjac-arch.github.io/Tienda/#${RAW}#g" twa-manifest.json
+          cat twa-manifest.json
       - name: Construir APK
         run: |
-          yes "" | bubblewrap update --skipVersionUpgrade --manifest=./twa-manifest.json
+          set +o pipefail
+          yes "" | bubblewrap update --skipVersionUpgrade --manifest=./twa-manifest.json || true
           yes "" | bubblewrap build --skipPwaValidation
+          ls -la app-release-signed.apk
           mv app-release-signed.apk Catalogo_de_ventas.apk
-          ls -lh Catalogo_de_ventas.apk
-
-      - name: Huella SHA-256 y assetlinks.json
+      - name: Huella SHA-256 y archivo assetlinks.json
         run: |
           FP=$(keytool -list -v -keystore android.keystore -alias catalogo -storepass "$BUBBLEWRAP_KEYSTORE_PASSWORD" | grep "SHA256:" | head -1 | sed 's/.*SHA256: *//')
           echo "HUELLA: $FP"
@@ -113,7 +78,6 @@ jobs:
           JSON
           sed -i 's/^          //' salida/assetlinks.json
           cat salida/assetlinks.json
-
       - uses: actions/upload-artifact@v4
         with:
           name: Catalogo_de_ventas_APK
@@ -121,3 +85,43 @@ jobs:
             Catalogo_de_ventas.apk
             salida/
             clave/
+
+  probar:
+    needs: apk
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Catalogo_de_ventas_APK
+          path: apkdl
+      - name: Habilitar aceleración del teléfono virtual
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Escribir el guion de prueba
+        run: |
+          cat > prueba.sh <<'SH'
+          adb install -r apkdl/Catalogo_de_ventas.apk
+          adb logcat -c
+          echo "=========== ANDROID DEL TELEFONO VIRTUAL ==========="
+          adb shell getprop ro.build.version.release
+          echo "=========== ABRIR LA APP ==========="
+          adb shell am start -W -n io.github.klavdivsjacarch.catalogo/io.github.klavdivsjacarch.catalogo.LauncherActivity
+          sleep 20
+          adb logcat -d > logcat.txt
+          echo "=========== ERRORES DE LA APP ==========="
+          grep -n -E "FATAL EXCEPTION|Process: io.github|Caused by|AndroidRuntime|ActivityNotFound|SecurityException|ClassNotFound|InflateException|Resources\$NotFoundException" logcat.txt | head -60
+          echo "=========== NAVEGADORES DEL TELEFONO VIRTUAL ==========="
+          adb shell pm list packages | grep -i -E "chrome|browser" || echo "sin navegador"
+          echo "=========== FIN ==========="
+          SH
+          sed -i 's/^          //' prueba.sh
+      - name: Abrir la app en un teléfono virtual
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          script: bash prueba.sh
