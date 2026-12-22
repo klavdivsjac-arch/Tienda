@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>Catalogo_de_ventas_v63_2026-12-19_0957</title>
+<title>Catalogo_de_ventas_v64_2026-12-22_0545</title>
 <link rel="manifest" id="pwa-manifest">
 <meta name="theme-color" content="#F5F6F8">
 <meta name="description" content="Mirá los productos y pedí por WhatsApp.">
@@ -167,6 +167,22 @@ body.no-scroll-page{overflow:hidden; height:100dvh; padding-bottom:0;}
 .lb-count{position:absolute; bottom:14px; left:0; right:0; text-align:center; color:#fff; font-size:13px; font-weight:700;}
 
 .pd-fixed-info{flex:0 0 auto;}
+.rel-wrap{flex:0 0 auto;padding:6px 0 4px;overflow:hidden;}
+.rel-title{font-size:13px;font-weight:800;margin:0 14px 6px;}
+.rel-view{overflow:hidden;width:100%;}
+.rel-track{display:flex;gap:10px;width:max-content;animation:relMove var(--relDur,30s) linear infinite;animation-delay:var(--relDel,0s);will-change:transform;}
+.rel-track.rev{animation-direction:reverse;}
+.rel-view:active .rel-track{animation-play-state:paused;}
+.rel-track.static{animation:none;padding:0 14px;}
+@keyframes relMove{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.rel-card{flex:0 0 auto;width:96px;cursor:pointer;}
+.rel-card .rt{width:96px;height:72px;border-radius:10px;background:#eee center/cover no-repeat;}
+.rel-card .rn{font-size:11px;line-height:1.2;margin-top:3px;height:26px;overflow:hidden;font-weight:600;}
+.rel-card .rp{font-size:11px;font-weight:800;color:var(--teal,#0E7C7B);}
+@media (max-height:719px){.rel-wrap{display:none;}}
+@media (prefers-reduced-motion:reduce){.rel-view{overflow-x:auto;}.rel-track{animation:none;}}
+.edit-pencil{position:absolute;right:6px;bottom:6px;width:32px;height:32px;border-radius:50%;border:0;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.3);font-size:15px;cursor:pointer;z-index:3;display:flex;align-items:center;justify-content:center;padding:0;}
+.edit-pencil.inl{position:static;display:inline-flex;margin-left:8px;vertical-align:middle;width:28px;height:28px;font-size:13px;box-shadow:0 0 0 1px #ccc;}
 .pd-desc-clamp{display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:var(--ink-soft); font-size:12.5px; line-height:1.35; margin:6px 0;}
 .pd-gallery{border-radius:var(--r-l); overflow:hidden; height:180px; background:var(--paper-2); margin:0 22px 10px;}
 .pd-gallery img{width:100%; height:100%; object-fit:cover;}
@@ -1760,6 +1776,7 @@ const I18N_ROWS = [
 ['Abierto','Aberto','Open'],['Abierto ahora','Aberto agora','Open now'],['Cerrado','Fechado','Closed'],['Cerrado ahora','Fechado agora','Closed now'],
 ['Quitar','Remover','Remove'],['Tu carrito','Seu carrinho','Your cart'],['Subtotal','Subtotal','Subtotal'],['Total','Total','Total'],
 ['¿Cupón de descuento?','Cupom de desconto?','Discount coupon?'],['Aplicar','Aplicar','Apply'],['Zona de entrega','Zona de entrega','Delivery zone'],
+  ['También te puede interesar','Também pode interessar','You may also like'],
 ['Retiro en el local / a coordinar','Retirada no local / a combinar','Pick up at the store / to arrange'],['Tus datos para el pedido','Seus dados para o pedido','Your details for the order'],
 ['Tu nombre','Seu nome','Your name'],['Tu WhatsApp','Seu WhatsApp','Your WhatsApp'],['¿Cuándo lo querés? (opcional)','Quando você quer? (opcional)','When do you want it? (optional)'],
 ['Notas (opcional)','Observações (opcional)','Notes (optional)'],['Ej: dirección, referencias, etc.','Ex: endereço, referências, etc.','E.g. address, landmarks, etc.'],
@@ -2512,6 +2529,7 @@ function productCard(p){
   <div class="card-product ${isService(p)?'srv':''}" onclick="navigate('#/producto/${p.id}')">
     <div class="imgwrap">
       <img src="${img}" alt="${escapeHtml(p.name)}" loading="lazy">
+      ${pencilHtml(p.id,false)}
       ${discount>0?`<div class="badge">-${discount}%</div>`:''}
       ${soonP(p)?`<div class="badge-soon">${preP(p)?'🕒 Preventa':'⏳ Próximamente'}</div>`:(p.status==='agotado'?`<div class="badge-out">${t('Sin stock')}</div>`:'')}
     </div>
@@ -3335,7 +3353,7 @@ function viewProducto(id){
     <div class="pd-flexcontent">
       ${productGalleryHtml(p, images, idx)}
       <div class="pd-fixed-info">
-        <h1 class="pd-title" style="font-size:16px; margin:4px 0 2px;">${escapeHtml(p.name)}</h1>
+        <h1 class="pd-title" style="font-size:16px; margin:4px 0 2px;">${escapeHtml(p.name)}${pencilHtml(p.id,true)}</h1>
         ${hasPrice(p) ? `<div class="pd-price" style="font-size:17px;">${money(finalPrice)} ${(!hasVariants && p.oldPrice)?`<span class="price-old" style="font-size:12px; margin-left:5px;">${money(p.oldPrice)}</span> <span class="discount-badge">-${discount}%</span>`:''}</div>` : ''}
         <div style="margin-top:4px;">
           <span class="tag" style="font-size:10.5px; padding:3px 7px; margin:0 4px 4px 0;">${catInfo(p.category).icon} ${catInfo(p.category).name}</span>
@@ -3365,6 +3383,7 @@ function viewProducto(id){
         ` : `<div class="item-unavailable" style="margin:6px 0; padding:8px; font-size:12px;">${soonP(p) ? '⏳ Próximamente: disponible desde el '+fmtDay(p.availableFrom)+'.' : 'Sin stock por el momento.'}</div>${wlBtnHtml(p)}`}
         <a class="btn btn-whatsapp btn-block" style="margin-top:6px; padding:${cartOn(p)?'9px':'12px'}; font-size:${cartOn(p)?'13px':'14.5px'}; ${(disabled && cartOn(p))?'opacity:.6;':''}" href="${waLink(contactPhone(p), msg)}" target="_blank" onclick="registerClick('${p.id}')">💬 ${cartOn(p) ? t('Preguntar por WhatsApp') : (isService(p) ? 'Quiero este servicio' : 'Consultar por WhatsApp')}</a>
       </div>
+      ${relatedHtml(p)}
     </div>
   </div>
   `;
@@ -3750,6 +3769,7 @@ function viewAdmin(){
       <button class="act-tile" onclick="navigate('#/admin/metricas')"><span class="ic">📈</span>Métricas de ventas</button>
       <button class="act-tile" onclick="navigate('#/admin/importar')"><span class="ic">💾</span>Backup e importar (Excel)</button>
       <button class="act-tile" onclick="navigate('#/admin/tienda')"><span class="ic">✏️</span>Editar mi tienda</button>
+      <button class="act-tile" onclick="navigate('#/admin/interesar')"><span class="ic">✨</span>Te puede interesar</button>
       <button class="act-tile" onclick="location.href=platformUrl()+'#/mis-tiendas'"><span class="ic">🏪</span>Mis tiendas</button>
       <button class="act-tile" onclick="navigate('#/admin/configuracion')"><span class="ic">⚙️</span>Envíos y cupones</button>
       <button class="act-tile" onclick="navigate('#/admin/banners')"><span class="ic">📢</span>Banner de publicidad${feat('banner')?'':' 🔒'}</button>
@@ -4188,6 +4208,10 @@ function viewAdminPublicar(editId){
         </div>
         <div class="form-row"><label>Nombre</label><input class="field" name="name" value="${escapeHtml(editing?.name||'')}"></div>
         <div class="form-row" style="display:flex; align-items:center; gap:8px;">
+          <input type="checkbox" id="rel-show" name="relShow" ${(!editId || !(PRODUCTS[editId] && PRODUCTS[editId].noRel)) ? 'checked' : ''}>
+          <label for="rel-show" style="margin:0;">✨ Mostrar en "También te puede interesar"</label>
+        </div>
+        <div class="form-row" style="display:flex; align-items:center; gap:8px;">
           <input type="checkbox" id="cart-enabled" name="cartEnabled" style="width:20px; height:20px;" ${(editing ? editing.cartEnabled!==false : true) ? 'checked' : ''}>
           <label for="cart-enabled" style="margin:0;">Permitir "Agregar al carrito" (si lo quitás, solo se consulta por WhatsApp)</label>
         </div>
@@ -4360,7 +4384,7 @@ async function submitProduct(ev, editId){
   toast(editId?'Producto actualizado.':'¡Producto publicado!');
   productFormImages = [];
   productFormVariants = [];
-  if(!wlAfterSave(id, beforeP)) navigate((wizActive() && !editId) ? '#/admin/asistente' : '#/admin/productos');
+  if(!wlAfterSave(id, beforeP)){ if(window.__editBack && editId){ const bk=window.__editBack; window.__editBack=null; navigate(bk); } else navigate((wizActive() && !editId) ? '#/admin/asistente' : '#/admin/productos'); }
   return false;
 }
 
@@ -5227,6 +5251,90 @@ async function admBulkDelete(){
   const ok = await admBulkWrite(ids, (p,id)=>({id, deleted:true, u:Date.now()}), ids.length+' producto(s) eliminados.');
   if(ok){ if(withTiers.length){ try{ const te = {}; withTiers.forEach(id=>te[id] = []); await wsecSetTiers(te); }catch(e){} } ids.forEach(id=>{ delete PRODUCTS[id]; ADM_SEL.delete(id); }); ADM_SEL = new Set(); render(); } else admProdRefresh();
 }
+
+/* ===== v64: También te puede interesar + lápiz de edición ===== */
+function pencilHtml(id, inl){
+  if(!(adminSession && !previewMode)) return '';
+  return `<button class="edit-pencil${inl?' inl':''}" type="button" title="Editar" aria-label="Editar" onclick="event.stopPropagation(); pencilGo('${id}')">✏️</button>`;
+}
+function pencilGo(id){ window.__editBack = location.hash || '#/'; navigate('#/admin/producto/'+id+'/editar'); }
+function relHash(str){ let h=0; for(let i=0;i<str.length;i++){ h=(h*31+str.charCodeAt(i))|0; } return Math.abs(h); }
+function relatedList(p){
+  if(CONFIG && CONFIG.relOn===false) return [];
+  const all = publicProducts().filter(x=>x && x.id!==p.id && !x.noRel && !x.deleted && x.status!=='pausado');
+  const same = all.filter(x=>x.category===p.category), oth = all.filter(x=>x.category!==p.category);
+  const ord = a=>a.slice().sort((x,y)=>relHash(x.id+p.id)-relHash(y.id+p.id));
+  return ord(same).concat(ord(oth)).slice(0,24);
+}
+function relCardHtml(x){
+  const img = x.thumb || (x.images && x.images[0]) || PLACEHOLDER_IMG;
+  const hv = x.variants && x.variants.length>0;
+  const minP = hv ? Math.min(x.price, ...x.variants.map(v=>x.price+(Number(v.priceDelta)||0))) : x.price;
+  const pr = !hasPrice(x) ? 'Consultar' : (hv ? 'Desde '+money(minP) : money(x.price));
+  return `<div class="rel-card" onclick="navigate('#/producto/${x.id}')"><div class="rt" style="background-image:url('${String(img).replace(/'/g,"%27")}')"></div><div class="rn">${escapeHtml(x.name)}</div><div class="rp">${pr}</div></div>`;
+}
+function relatedHtml(p){
+  const l = relatedList(p); if(!l.length) return '';
+  const dir = (CONFIG && CONFIG.relDir==='right') ? ' rev' : '';
+  const title = `<div class="rel-title">✨ ${t('También te puede interesar')}</div>`;
+  if(l.length<=3) return `<div class="rel-wrap">${title}<div class="rel-view"><div class="rel-track static">${l.map(relCardHtml).join('')}</div></div></div>`;
+  let half = l.slice(); while(half.length*106 < 760) half = half.concat(l);
+  const dur = Math.max(14, half.length*3.2);
+  const del = -((Date.now()/1000) % dur).toFixed(2);
+  return `<div class="rel-wrap">${title}<div class="rel-view"><div class="rel-track${dir}" style="--relDur:${dur}s;--relDel:${del}s">${half.map(relCardHtml).join('')}${half.map(relCardHtml).join('')}</div></div></div>`;
+}
+
+let REL_SEL = new Set(), REL_N = 40;
+function viewAdminInteresar(){
+  if(!gateAdmin()) return '';
+  const all = Object.values(PRODUCTS).filter(p=>p && !p.deleted);
+  REL_SEL = new Set(all.filter(p=>!p.noRel).map(p=>p.id)); REL_N = 40;
+  const on = !(CONFIG && CONFIG.relOn===false), dir = (CONFIG && CONFIG.relDir==='right') ? 'right' : 'left';
+  return `${renderHeader()}<div class="container section">
+    <div class="section-head"><h2>✨ Te puede interesar</h2></div>
+    <p class="hint">Es la tira de productos que se mueve sola abajo de cada producto. Elegí cuáles aparecen.</p>
+    <div class="form-row" style="display:flex; align-items:center; gap:8px;"><input type="checkbox" id="rel-on" ${on?'checked':''}><label for="rel-on" style="margin:0;">Mostrar la sección en mi catálogo</label></div>
+    <div class="form-row"><label>Movimiento</label><select class="field" id="rel-dir"><option value="left" ${dir==='left'?'selected':''}>⬅️ De derecha a izquierda</option><option value="right" ${dir==='right'?'selected':''}>➡️ De izquierda a derecha</option></select></div>
+    <input class="field" id="rel-q" placeholder="Buscar producto..." style="margin-bottom:8px;" oninput="REL_N=40; relRefresh()">
+    <div style="display:flex; gap:8px; margin-bottom:8px;">
+      <button class="btn btn-outline btn-sm" onclick="relAll(true)">☑️ Todos</button>
+      <button class="btn btn-outline btn-sm" onclick="relAll(false)">✖️ Ninguno</button>
+      <span id="rel-count" class="hint" style="margin:0; align-self:center;"></span>
+    </div>
+    <div id="rel-list"></div>
+    <button class="btn btn-mango btn-block" style="margin-top:12px;" id="rel-save" onclick="relSave()">💾 Guardar</button>
+    <button class="btn btn-outline btn-block" style="margin-top:8px;" onclick="navigate('#/admin')">← Volver al panel</button>
+  </div>${renderFooter()}`;
+}
+function relFiltered(){
+  const q = ((document.getElementById('rel-q')||{}).value||'').trim().toLowerCase();
+  return Object.values(PRODUCTS).filter(p=>p && !p.deleted && (!q || String(p.name||'').toLowerCase().includes(q))).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
+}
+function relRefresh(){
+  const l = relFiltered(), box = document.getElementById('rel-list'); if(!box) return;
+  const show = l.slice(0, REL_N);
+  box.innerHTML = show.map(p=>`<label style="display:flex; align-items:center; gap:10px; padding:8px 4px; border-bottom:1px solid #eee;"><input type="checkbox" ${REL_SEL.has(p.id)?'checked':''} onchange="relTick('${p.id}', this.checked)"><span style="width:38px;height:38px;border-radius:8px;background:#eee center/cover no-repeat;background-image:url('${String(p.thumb||(p.images&&p.images[0])||PLACEHOLDER_IMG).replace(/'/g,'%27')}');flex:0 0 auto;"></span><span style="flex:1;font-size:14px;">${escapeHtml(p.name||'')}</span></label>`).join('')
+    + (l.length>REL_N ? `<button class="btn btn-outline btn-block" style="margin-top:8px;" onclick="REL_N+=40; relRefresh()">Ver más (${l.length-REL_N})</button>` : '') + (l.length? '' : '<p class="hint">No hay productos.</p>');
+  relCount();
+}
+function relCount(){ const c = document.getElementById('rel-count'); if(c) c.textContent = REL_SEL.size+' de '+Object.values(PRODUCTS).filter(p=>p&&!p.deleted).length+' elegidos'; }
+function relTick(id, v){ if(v) REL_SEL.add(id); else REL_SEL.delete(id); relCount(); }
+function relAll(v){ relFiltered().forEach(p=>{ if(v) REL_SEL.add(p.id); else REL_SEL.delete(p.id); }); relRefresh(); }
+async function relSave(){
+  const btn = document.getElementById('rel-save'); if(btn) btn.disabled = true;
+  try{
+    const ch = Object.values(PRODUCTS).filter(p=>p && !p.deleted && (!!p.noRel) !== (!REL_SEL.has(p.id))).map(p=>p.id);
+    if(ch.length){
+      const ok = await admBulkWrite(ch, (p)=>{ const d = {...prodClean(p), u:Date.now()}; if(REL_SEL.has(p.id)) delete d.noRel; else d.noRel = true; return d; }, 'Guardado.');
+      if(!ok) return;
+      ch.forEach(id=>{ if(REL_SEL.has(id)) delete PRODUCTS[id].noRel; else PRODUCTS[id].noRel = true; });
+    }
+    const updated = {...CONFIG, relOn: document.getElementById('rel-on').checked, relDir: document.getElementById('rel-dir').value};
+    const ok2 = await withTimeout(dbSave('config', updated), 8000);
+    if(ok2){ CONFIG = updated; toast('✅ Guardado'); navigate('#/admin'); }
+  }catch(e){ console.error(e); toast('No se pudo guardar.'); }
+  finally{ if(btn) btn.disabled = false; }
+}
 function viewAdminProductos(){
   if(!gateAdmin()) return '';
   ADM_SEL = new Set(); window.__admCat = ''; window.__admPh = ''; window.__admN = 40;
@@ -5468,7 +5576,7 @@ function inStockP(p){ return !!p && p.status==='activo' && !soonP(p) && (p.stock
 function v36ProductFields(f){
   const la = Math.floor(Number(f.get('lowAt'))||0);
   const af = String(f.get('availableFrom')||'').trim();
-  return {lowAt: la>0 ? la : 0, availableFrom: /^\d{4}-\d{2}-\d{2}$/.test(af) ? af : '', preorder: f.get('preorder')==='on'};
+  return {lowAt: la>0 ? la : 0, availableFrom: /^\d{4}-\d{2}-\d{2}$/.test(af) ? af : '', preorder: f.get('preorder')==='on', noRel: f.get('relShow')==='on' ? false : true};
 }
 function stockExtraHtml(p){
   p = p || {};
@@ -5936,7 +6044,7 @@ function trackLoadOnce(){
    - Sin ese parámetro se muestra la página de la plataforma (crear tienda,
      mis tiendas y el panel del administrador general).
    ========================================================================= */
-const APP_VERSION = 'v63'; const APP_VERSION_FULL = 'v63 · 19/12/2026 09:57';
+const APP_VERSION = 'v64'; const APP_VERSION_FULL = 'v64 · 22/12/2026 05:45';
 function appVerHtml(){ return `<div style="opacity:.55; font-size:11px; margin-top:4px;">Versión ${APP_VERSION_FULL}</div>`; }
 const FEATURE_DEFS = [
   ['banner','📢 Banner de publicidad'],['welcome','👋 Pantalla de bienvenida'],
@@ -6581,6 +6689,7 @@ function platformAfterRender(parts){
    ========================================================================= */
 function render(){
   checkAdminFromUrl();
+  { const _p=parseHash().parts; if(!(_p[0]==='admin'&&_p[1]==='producto'&&_p[3]==='editar')) window.__editBack=null; }
   stopBanner(); sqStopAll(); stopPgs(); coverStop();
   { const lb = document.getElementById('lb-back'); if(lb) lb.remove(); }
   const {parts, query} = parseHash();
@@ -6615,6 +6724,7 @@ function render(){
   else if(parts[0]==='admin' && parts[1]==='cuadrados'){ html = viewAdminSq(); }
   else if(parts[0]==='admin' && parts[1]==='asistente'){ html = viewAdminAsistente(); }
   else if(parts[0]==='admin' && parts[1]==='productos'){ html = viewAdminProductos(); }
+  else if(parts[0]==='admin' && parts[1]==='interesar'){ html = viewAdminInteresar(); setTimeout(relRefresh,0); }
   else if(parts[0]==='admin' && parts[1]==='avisos'){ html = viewAdminAvisos(); }
   else if(parts[0]==='admin' && parts[1]==='metricas'){ html = viewAdminMetricas(); }
   else if(parts[0]==='admin' && parts[1]==='clientes'){ html = viewAdminClientes(); }
