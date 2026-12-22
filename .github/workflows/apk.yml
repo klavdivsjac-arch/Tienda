@@ -57,6 +57,10 @@ jobs:
         run: |
           set +o pipefail
           yes "" | bubblewrap update --skipVersionUpgrade --manifest=./twa-manifest.json || true
+          echo "android.enableR8.fullMode=false" >> gradle.properties
+          sed -i 's/minifyEnabled true/minifyEnabled false/; s/shrinkResources true/shrinkResources false/' app/build.gradle
+          grep -n -E "minify|shrink" app/build.gradle || true
+          cat gradle.properties
           yes "" | bubblewrap build --skipPwaValidation
           ls -la app-release-signed.apk
           mv app-release-signed.apk Catalogo_de_ventas.apk
