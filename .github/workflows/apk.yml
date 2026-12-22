@@ -60,7 +60,8 @@ jobs:
           echo "android.enableR8.fullMode=false" >> gradle.properties
           sed -i 's/minifyEnabled true/minifyEnabled false/; s/shrinkResources true/shrinkResources false/' app/build.gradle
           grep -n -E "minify|shrink" app/build.gradle || true
-          cat gradle.properties
+          printf '\n-dontobfuscate\n-dontshrink\n' >> app/proguard-rules.pro
+          { echo '### Ajustes aplicados'; echo '```'; grep -n -E "minify|shrink|proguard" app/build.gradle || true; cat gradle.properties; tail -3 app/proguard-rules.pro; echo '```'; } >> $GITHUB_STEP_SUMMARY
           yes "" | bubblewrap build --skipPwaValidation
           ls -la app-release-signed.apk
           mv app-release-signed.apk Catalogo_de_ventas.apk
@@ -115,10 +116,10 @@ jobs:
           adb shell am start -W -n io.github.klavdivsjacarch.catalogo/io.github.klavdivsjacarch.catalogo.LauncherActivity
           sleep 20
           adb logcat -d > logcat.txt
-          echo "RESUMEN DEL ERROR (si no sale nada, no hubo error):"
-          grep -E "FATAL EXCEPTION|Component class|Process: io.github" logcat.txt | head -10
+          echo "ERROR DE LA APP:"
+          grep "AndroidRuntime" logcat.txt | sed -E 's/^[0-9-]+ [0-9:.]+ +[0-9]+ +[0-9]+ //' | grep -v -E "^E AndroidRuntime: +at " | head -12 | fold -w 55
           echo "DETALLE:"
-          grep -E "Caused by|ActivityNotFound|ClassNotFound|InflateException" logcat.txt | grep -v -E "Gms|AiAi|Snapshot|SemanticLocation|keystore|Voice|People|Awareness|gsa" | head -15
+          grep -E "Caused by" logcat.txt | grep -E "io.github|androidbrowserhelper|Component|Illegal" | sed -E 's/^[0-9-]+ [0-9:.]+ +[0-9]+ +[0-9]+ //' | head -8 | fold -w 55
           echo "NAVEGADORES:"
           adb shell pm list packages | grep -i -E "chrome|browser" || echo "sin navegador"
           echo "FIN"
