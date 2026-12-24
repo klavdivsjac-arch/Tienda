@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>Catalogo_de_ventas_v64_2026-12-22_0545</title>
+<title>Catalogo_de_ventas_v65_2026-12-24_0100</title>
 <link rel="manifest" id="pwa-manifest">
 <meta name="theme-color" content="#F5F6F8">
 <meta name="description" content="Mirá los productos y pedí por WhatsApp.">
@@ -167,18 +167,19 @@ body.no-scroll-page{overflow:hidden; height:100dvh; padding-bottom:0;}
 .lb-count{position:absolute; bottom:14px; left:0; right:0; text-align:center; color:#fff; font-size:13px; font-weight:700;}
 
 .pd-fixed-info{flex:0 0 auto;}
-.rel-wrap{flex:0 0 auto;padding:6px 0 4px;overflow:hidden;}
-.rel-title{font-size:13px;font-weight:800;margin:0 14px 6px;}
-.rel-view{overflow:hidden;width:100%;}
+.rel-wrap{flex:1 1 150px;min-height:150px;padding:6px 0 4px;overflow:hidden;display:flex;flex-direction:column;container-type:size;}
+.pd-flexcontent:has(.rel-wrap) .pd-flex-gallery:not(.pano){flex-grow:3;}
+.rel-title{flex:0 0 auto;font-size:14px;font-weight:800;margin:0 14px 6px;}
+.rel-view{flex:1 1 auto;min-height:0;overflow:hidden;width:100%;display:flex;align-items:center;}
 .rel-track{display:flex;gap:10px;width:max-content;animation:relMove var(--relDur,30s) linear infinite;animation-delay:var(--relDel,0s);will-change:transform;}
 .rel-track.rev{animation-direction:reverse;}
 .rel-view:active .rel-track{animation-play-state:paused;}
 .rel-track.static{animation:none;padding:0 14px;}
 @keyframes relMove{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-.rel-card{flex:0 0 auto;width:96px;cursor:pointer;}
-.rel-card .rt{width:96px;height:72px;border-radius:10px;background:#eee center/cover no-repeat;}
-.rel-card .rn{font-size:11px;line-height:1.2;margin-top:3px;height:26px;overflow:hidden;font-weight:600;}
-.rel-card .rp{font-size:11px;font-weight:800;color:var(--teal,#0E7C7B);}
+.rel-card{flex:0 0 auto;width:clamp(100px, calc((100cqh - 40px) * .5), 190px);cursor:pointer;}
+.rel-card .rt{width:100%;aspect-ratio:1/.85;border-radius:12px;background:#eee center/cover no-repeat;}
+.rel-card .rn{font-size:12px;line-height:1.25;margin-top:4px;height:30px;overflow:hidden;font-weight:600;}
+.rel-card .rp{font-size:12px;font-weight:800;color:var(--teal,#0E7C7B);}
 @media (max-height:719px){.rel-wrap{display:none;}}
 @media (prefers-reduced-motion:reduce){.rel-view{overflow-x:auto;}.rel-track{animation:none;}}
 .edit-pencil{position:absolute;right:6px;bottom:6px;width:32px;height:32px;border-radius:50%;border:0;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.3);font-size:15px;cursor:pointer;z-index:3;display:flex;align-items:center;justify-content:center;padding:0;}
@@ -5279,7 +5280,7 @@ function relatedHtml(p){
   const title = `<div class="rel-title">✨ ${t('También te puede interesar')}</div>`;
   if(l.length<=3) return `<div class="rel-wrap">${title}<div class="rel-view"><div class="rel-track static">${l.map(relCardHtml).join('')}</div></div></div>`;
   let half = l.slice(); while(half.length*106 < 760) half = half.concat(l);
-  const dur = Math.max(14, half.length*3.2);
+  const dur = Math.max(16, half.length*4.5);
   const del = -((Date.now()/1000) % dur).toFixed(2);
   return `<div class="rel-wrap">${title}<div class="rel-view"><div class="rel-track${dir}" style="--relDur:${dur}s;--relDel:${del}s">${half.map(relCardHtml).join('')}${half.map(relCardHtml).join('')}</div></div></div>`;
 }
@@ -6044,7 +6045,7 @@ function trackLoadOnce(){
    - Sin ese parámetro se muestra la página de la plataforma (crear tienda,
      mis tiendas y el panel del administrador general).
    ========================================================================= */
-const APP_VERSION = 'v64'; const APP_VERSION_FULL = 'v64 · 22/12/2026 05:45';
+const APP_VERSION = 'v65'; const APP_VERSION_FULL = 'v65 · 24/12/2026 01:00';
 function appVerHtml(){ return `<div style="opacity:.55; font-size:11px; margin-top:4px;">Versión ${APP_VERSION_FULL}</div>`; }
 const FEATURE_DEFS = [
   ['banner','📢 Banner de publicidad'],['welcome','👋 Pantalla de bienvenida'],
