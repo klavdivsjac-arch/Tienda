@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>Catalogo_de_ventas_v67_2026-12-24_1030</title>
+<title>Catalogo_de_ventas_v69_2026-12-25_1905</title>
 <link rel="manifest" id="pwa-manifest">
 <meta name="theme-color" content="#F5F6F8">
 <meta name="description" content="Mirá los productos y pedí por WhatsApp.">
@@ -478,6 +478,17 @@ table.admin-table th{text-transform:none; letter-spacing:0; font-size:12px; font
 .adm-chk,#adm-chk-all{width:20px; height:20px; accent-color:#2553f5;}
 .bulkbar{position:sticky; bottom:92px; z-index:40; display:flex; gap:8px; flex-wrap:wrap; align-items:center; background:#12161c; color:#fff; border-radius:16px; padding:10px 12px; margin-top:10px; box-shadow:0 10px 28px rgba(18,22,28,.3);}
 .bulkbar .btn-outline{background:#fff;}
+
+.aip{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;}
+.aip-box{background:#fff;color:#222;width:100%;max-width:520px;max-height:94vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px;box-sizing:border-box;}
+.aip-box h3{margin:0;}
+.aip-thumbs{display:flex;gap:6px;overflow-x:auto;padding:4px 0;}
+.aip-thumbs img{width:62px;height:62px;object-fit:cover;border-radius:8px;border:3px solid transparent;flex:0 0 auto;}
+.aip-thumbs img.on{border-color:#e8590c;}
+.aip-res{margin:10px 0;text-align:center;}
+.aip-res img,.aip-res canvas{max-width:100%;max-height:52vh;border-radius:10px;border:1px solid #ddd;}
+.aip-row{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;}
+.aip-row .btn{flex:1 1 auto;}
 </style>
 </head>
 <body>
@@ -3773,6 +3784,7 @@ function viewAdmin(){
       <button class="act-tile" onclick="navigate('#/admin/importar')"><span class="ic">💾</span>Backup e importar (Excel)</button>
       <button class="act-tile" onclick="navigate('#/admin/tienda')"><span class="ic">✏️</span>Editar mi tienda</button>
       <button class="act-tile" onclick="navigate('#/admin/interesar')"><span class="ic">✨</span>Te puede interesar</button>
+      <button class="act-tile" onclick="navigate('#/admin/ia')"><span class="ic">🤖</span>Conexión de IA</button>
       <button class="act-tile" onclick="location.href=platformUrl()+'#/mis-tiendas'"><span class="ic">🏪</span>Mis tiendas</button>
       <button class="act-tile" onclick="navigate('#/admin/configuracion')"><span class="ic">⚙️</span>Envíos y cupones</button>
       <button class="act-tile" onclick="navigate('#/admin/banners')"><span class="ic">📢</span>Banner de publicidad${feat('banner')?'':' 🔒'}</button>
@@ -4189,6 +4201,12 @@ function viewAdminPublicar(editId){
           <label>Fotos del producto (hasta ${maxPhotos()}; la primera es la principal)</label>
           <input class="field" type="file" accept="image/*" multiple onchange="handleImageUpload(event)">
           <div class="imgs-input-list" id="img-preview">${productFormImages.map((im,i)=>`<div class="thumb"><img src="${im}"><button type="button" onclick="removeProdImg(${i})">✕</button></div>`).join('')}</div>
+          <div id="aip-btns" style="display:flex; flex-wrap:wrap; gap:6px; margin:8px 0;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="aipOpen('enhance')">🪄 Mejorar foto</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="aipOpen('scene')">➕ Foto ambientada</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="aipOpen('flyer')">🎨 Crear flyer</button>
+          </div>
+          <p class="hint">Con IA (necesita 🤖 Conexión de IA con Google Gemini). Nunca se cambia tu foto original: primero ves un borrador y elegís si lo usás.</p>
           <p class="hint">También podés pegar una URL de imagen:</p>
           <div style="display:flex; gap:8px;"><input class="field" id="img-url-input" placeholder="https://..."><button type="button" class="btn btn-outline btn-sm" onclick="addImgUrl()">Agregar</button></div>
         </div>
@@ -4225,7 +4243,9 @@ function viewAdminPublicar(editId){
           <div class="form-row"><label>Precio (₲) <span class="hint">(en servicios puede quedar vacío)</span></label><input class="field" type="number" name="price" value="${editing?.price||''}"></div>
           <div class="form-row"><label>Precio anterior (opcional)</label><input class="field" type="number" name="oldPrice" value="${editing?.oldPrice||''}"></div>
         </div>
-        <div class="form-row"><label>Descripción</label><textarea class="field" name="description">${escapeHtml(editing?.description||'')}</textarea></div>
+        <div class="form-row"><label>Descripción</label><textarea class="field" name="description">${escapeHtml(editing?.description||'')}</textarea>
+          <button type="button" class="btn btn-outline btn-sm" id="ai-desc-btn" style="margin-top:6px;" onclick="aiWriteDesc()">✨ Escribir con IA</button>
+          <p class="hint" id="ai-desc-hint" style="margin-top:4px;"></p></div>
         ${catBoxHtml(editing)}
         <div class="two-col">
           <div class="form-row" id="stock-row"><label>Stock: ¿cuántas unidades tenés?</label><input class="field" type="number" min="0" name="stock" value="${editing?.stock ?? 1}"><p class="hint">Poné la cantidad que tenés ahora. Cuando queden pocas, el cliente ve "¡Últimas unidades!". Si llega a 0, cambiá el estado a "Agotado".</p></div>
@@ -5285,6 +5305,315 @@ function relatedHtml(p){
   const one = half.map(relCardHtml).join('');
   return `<div class="rel-wrap">${title}<div class="rel-view" data-rel="1" data-dir="${dir}" data-n="${half.length}"><div class="rel-track">${one}${one}</div></div></div>`;
 }
+
+/* ===== v68: Conexión de IA (cada tienda usa su propia clave; se guarda solo en este dispositivo) ===== */
+const AI_PROVS = {
+  gemini:{name:'Google Gemini (tiene plan gratis)', model:'gemini-2.5-flash', link:'https://aistudio.google.com/app/apikey', linkTxt:'Dónde conseguir la clave de Google Gemini'},
+  openai:{name:'OpenAI (ChatGPT)', model:'gpt-4o-mini', link:'https://platform.openai.com/api-keys', linkTxt:'Dónde conseguir la clave de OpenAI'}
+};
+function aiStoreKey(){ return 'cv_ai_' + ((STORE && STORE.slug) || 'x'); }
+function aiLoad(){
+  try{ const o = JSON.parse(localStorage.getItem(aiStoreKey())||'null'); if(o && typeof o==='object') return o; }catch(e){}
+  return (window.__aiMem && window.__aiMem[aiStoreKey()]) || {};
+}
+function aiSaveCfg(o){
+  try{ localStorage.setItem(aiStoreKey(), JSON.stringify(o)); }catch(e){ window.__aiMem = window.__aiMem||{}; window.__aiMem[aiStoreKey()] = o; }
+}
+function aiSlot(which){ const c = aiLoad(); return (c && c[which]) || null; }
+function aiHasKey(){ const a = aiSlot('p'), b = aiSlot('b'); return !!((a&&a.key)||(b&&b.key)); }
+async function aiCallOne(slot, prompt){
+  const prov = slot.prov || 'gemini', model = (slot.model||'').trim() || (AI_PROVS[prov]||AI_PROVS.gemini).model;
+  const ctl = new AbortController(); const to = setTimeout(()=>ctl.abort(), 45000);
+  try{
+    let r, j, txt='';
+    if(prov==='openai'){
+      r = await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+slot.key},body:JSON.stringify({model, messages:[{role:'user',content:prompt}]})});
+      j = await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error((j.error&&j.error.message)||('Error '+r.status));
+      txt = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content || '';
+    } else {
+      r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':slot.key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
+      j = await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error((j.error&&j.error.message)||('Error '+r.status));
+      const ps = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts || [];
+      txt = ps.map(x=>x.text||'').join('');
+    }
+    txt = String(txt||'').trim();
+    if(!txt) throw new Error('La IA no devolvió texto');
+    return txt;
+  } catch(e){
+    if(e && e.name==='AbortError') throw new Error('Tardó demasiado en responder');
+    throw e;
+  } finally { clearTimeout(to); }
+}
+/* Prueba la IA principal y, si falla, la de respaldo */
+async function aiAsk(prompt){
+  const slots = [aiSlot('p'), aiSlot('b')].filter(x=>x && x.key);
+  if(!slots.length) throw new Error('NOKEY');
+  let last = null;
+  for(const sl of slots){
+    try{ return await aiCallOne(sl, prompt); }catch(e){ last = e; }
+  }
+  throw last || new Error('Error');
+}
+function aiSlotHtml(which, title, optional){
+  const sl = aiSlot(which) || {}; const prov = sl.prov || (which==='p'?'gemini':'openai');
+  const P = AI_PROVS[prov];
+  return `<div class="card" style="padding:12px; margin-bottom:12px;">
+    <h3 style="margin:0 0 8px;">${title}</h3>
+    <div class="form-row"><label>Proveedor</label>
+      <select class="field" id="ai-prov-${which}" onchange="aiProvChange('${which}')">
+        ${optional?`<option value="" ${sl.prov===undefined&&!sl.key?'selected':''}>— Ninguna —</option>`:''}
+        ${Object.keys(AI_PROVS).map(k=>`<option value="${k}" ${(!optional||sl.key||sl.prov)&&prov===k?'selected':''}>${AI_PROVS[k].name}</option>`).join('')}
+      </select>
+      <p class="hint" style="margin-top:4px;"><a id="ai-link-${which}" href="${P.link}" target="_blank" rel="noopener">${P.linkTxt}</a></p>
+    </div>
+    <div class="form-row"><label>Pegá tu clave (API key)</label>
+      <div style="display:flex; gap:6px;"><input class="field" id="ai-key-${which}" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pegá acá tu clave" value="${escapeHtml(sl.key||'')}" style="flex:1;">
+      <button type="button" class="btn btn-outline btn-sm" onclick="const i=document.getElementById('ai-key-${which}'); i.type = i.type==='password'?'text':'password';" aria-label="Ver u ocultar">👁️</button></div>
+    </div>
+    <div class="form-row"><label>Modelo (opcional)</label><input class="field" id="ai-model-${which}" placeholder="${P.model}" value="${escapeHtml(sl.model||'')}"><p class="hint" id="ai-mhint-${which}">Si lo dejás vacío se usa ${P.model}.</p></div>
+    <button class="btn btn-mango btn-block" id="ai-btn-${which}" onclick="aiSaveTest('${which}')">Guardar y probar conexión</button>
+    <p class="hint" id="ai-msg-${which}" style="margin-top:6px;"></p>
+  </div>`;
+}
+function aiProvChange(which){
+  const k = document.getElementById('ai-prov-'+which).value; const P = AI_PROVS[k]; if(!P) return;
+  const a = document.getElementById('ai-link-'+which); a.href = P.link; a.textContent = P.linkTxt;
+  document.getElementById('ai-model-'+which).placeholder = P.model;
+  document.getElementById('ai-mhint-'+which).textContent = 'Si lo dejás vacío se usa '+P.model+'.';
+}
+async function aiSaveTest(which){
+  const prov = document.getElementById('ai-prov-'+which).value;
+  const key = document.getElementById('ai-key-'+which).value.trim();
+  const model = document.getElementById('ai-model-'+which).value.trim();
+  const msg = document.getElementById('ai-msg-'+which), btn = document.getElementById('ai-btn-'+which);
+  const c = aiLoad();
+  if(!prov || !key){ delete c[which]; aiSaveCfg(c); msg.style.color=''; msg.textContent = 'Conexión borrada de este dispositivo.'; return; }
+  c[which] = {prov, key, model}; aiSaveCfg(c);
+  btn.disabled = true; msg.style.color=''; msg.textContent = 'Probando...';
+  try{
+    const r = await aiCallOne(c[which], 'Respondé solo con la palabra: listo');
+    msg.style.color = '#1a7f37'; msg.textContent = '✅ Conectada. La IA respondió: ' + r.slice(0,40);
+  }catch(e){
+    msg.style.color = '#c0392b'; msg.textContent = '❌ No se pudo conectar: ' + String((e&&e.message)||e).slice(0,160) + ' (la clave quedó guardada; revisala o probá otra).';
+  }
+  btn.disabled = false;
+}
+function viewAdminIA(){
+  if(!gateAdmin()) return '';
+  return `${renderHeader()}<div class="container section">
+    <div class="section-head"><h2>🤖 Conexión de IA</h2></div>
+    <p class="hint">Conectá tu propia IA para que te ayude con tu tienda (por ahora: escribir la descripción de tus productos). Usás tu propio plan: lo que gastes (o el tramo gratis) es de tu cuenta con el proveedor.</p>
+    <p class="hint">🔒 Tu clave se guarda solo en este celular o navegador. No se sube a la plataforma ni la ve nadie más. Si cambiás de dispositivo, la tenés que pegar de nuevo.</p>
+    ${aiSlotHtml('p','IA principal',false)}
+    ${aiSlotHtml('b','IA de respaldo (opcional)',true)}
+    <p class="hint">Si la principal falla o se queda sin cupo, se usa la de respaldo.</p>
+    <button class="btn btn-outline btn-block" style="margin-top:8px;" onclick="navigate('#/admin')">← Volver al panel</button>
+  </div>${renderFooter()}`;
+}
+/* Escribir descripción de producto con IA */
+async function aiWriteDesc(){
+  const ta = document.querySelector('textarea[name="description"]'); if(!ta) return;
+  const f = ta.form || document; const g = n => { const e = f.querySelector('[name="'+n+'"]'); return e ? String(e.value||'').trim() : ''; };
+  const hint = document.getElementById('ai-desc-hint'), btn = document.getElementById('ai-desc-btn');
+  if(!aiHasKey()){ hint.innerHTML = 'Primero conectá tu IA: <a href="#/admin/ia">🤖 Conexión de IA</a>'; return; }
+  const name = g('name'); if(!name){ hint.textContent = 'Escribí primero el nombre del producto.'; return; }
+  const catEl = document.getElementById('cat-text'); const cat = (catEl && catEl.value.trim()) || g('categoryName') || '';
+  const price = g('price'), old = g('description');
+  const biz = (CONFIG && (CONFIG.businessName || CONFIG.name)) || (STORE && STORE.name) || '';
+  const prompt = 'Sos redactor de ventas para un catálogo online de Paraguay. Escribí en español rioplatense, cálido y simple, sin inventar datos que no te di (ni medidas, ni ingredientes, ni marcas). '
+    + 'Hacé una descripción de venta de 2 a 4 oraciones cortas, con un par de emojis como máximo, y terminá invitando a consultar por WhatsApp. Devolvé solo el texto, sin títulos ni comillas.\n'
+    + 'Negocio: ' + biz + '\nProducto: ' + name + (cat ? '\nCategoría: ' + cat : '') + (price ? '\nPrecio: ' + price + ' guaraníes' : '')
+    + (old ? '\nDescripción actual (mejorala, conservá los datos reales): ' + old : '');
+  btn.disabled = true; hint.style.color=''; hint.textContent = '✨ Escribiendo...';
+  try{
+    const out = await aiAsk(prompt);
+    ta.value = out.replace(/^["“]|["”]$/g,''); hint.style.color = '#1a7f37'; hint.textContent = '✅ Listo. Revisá el texto y editalo si querés; se guarda cuando guardes el producto.';
+  }catch(e){
+    hint.style.color = '#c0392b';
+    hint.textContent = '❌ No se pudo: ' + String((e&&e.message)||e).slice(0,140) + ' — revisá la clave en 🤖 Conexión de IA.';
+  }
+  btn.disabled = false;
+}
+
+
+/* ===== v69: fotos y flyers con IA (Gemini) — siempre en borrador, nunca se toca la foto original ===== */
+const AIP = {mode:'',src:0,hist:[],idx:-1,tries:0,busy:false,fl:{},style:'',note:'',msg:'',err:false,bg:null};
+const AIP_STYLES = [
+  'fondo blanco de estudio con luz suave',
+  'una mesa de madera rústica con luz natural cálida',
+  'un ambiente hogareño cálido y prolijo',
+  'un fondo de color liso y moderno que combine con el producto',
+  'un exterior luminoso, estilo verano',
+  'un degradé de colores vivos estilo publicidad'
+];
+const AIP_KEEP = ' IMPORTANTE: el producto debe ser EXACTAMENTE el mismo de la foto original: misma forma, colores, tamaño, cantidad, decoración y detalles. No inventes ni cambies nada del producto. No agregues texto, letras, números, logos ni marcas de agua.';
+function aiGemSlot(){ for(const w of ['p','b']){ const s = aiSlot(w); if(s && s.key && (s.prov||'gemini')==='gemini') return s; } return null; }
+function aiLoadImg(src){ return new Promise((res,rej)=>{ const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = ()=>res(im); im.onerror = ()=>rej(new Error('No pude leer la foto')); im.src = src; }); }
+async function aiPhotoB64(src, max){
+  const im = await aiLoadImg(src); let w = im.naturalWidth, h = im.naturalHeight; const k = Math.min(1,(max||1024)/Math.max(w,h));
+  w = Math.round(w*k); h = Math.round(h*k); const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').drawImage(im,0,0,w,h); return c.toDataURL('image/jpeg',0.85);
+}
+async function aiShrink(src, max, q){ return await aiPhotoB64Q(src, max, q); }
+async function aiPhotoB64Q(src, max, q){
+  const im = await aiLoadImg(src); let w = im.naturalWidth, h = im.naturalHeight; const k = Math.min(1,max/Math.max(w,h));
+  w = Math.round(w*k); h = Math.round(h*k); const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').drawImage(im,0,0,w,h); return c.toDataURL('image/jpeg',q);
+}
+async function aiImageCall(slot, prompt, dataUrls){
+  const model = /image/i.test(slot.model||'') ? slot.model.trim() : 'gemini-2.5-flash-image';
+  const parts = [{text:prompt}].concat(dataUrls.map(d=>({inline_data:{mime_type:'image/jpeg', data:d.split(',')[1]}})));
+  const ctl = new AbortController(); const to = setTimeout(()=>ctl.abort(), 100000);
+  try{
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':slot.key},body:JSON.stringify({contents:[{parts}], generationConfig:{responseModalities:['TEXT','IMAGE']}})});
+    const j = await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error((j.error&&j.error.message)||('Error '+r.status));
+    const ps = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+    for(const p of ps){ const d = p.inlineData || p.inline_data; if(d && d.data) return 'data:'+(d.mimeType||d.mime_type||'image/png')+';base64,'+d.data; }
+    const tx = ps.map(p=>p.text||'').join(' ').trim();
+    throw new Error(tx ? ('La IA no devolvió imagen: '+tx.slice(0,120)) : 'La IA no devolvió imagen (probá de nuevo)');
+  }catch(e){ if(e && e.name==='AbortError') throw new Error('Tardó demasiado en responder'); throw e; }
+  finally{ clearTimeout(to); }
+}
+function aipForm(n){ const e = document.querySelector('#product-form [name="'+n+'"]'); return e ? String(e.value||'').trim() : ''; }
+function aipOpen(mode){
+  if(!productFormImages || !productFormImages.length){ toast('Primero subí una foto del producto.'); return; }
+  if(!aiGemSlot()){ toast('Conectá Google Gemini en 🤖 Conexión de IA.'); return; }
+  const price = aipForm('price');
+  const wa = aipForm('waPhone') || String((CONFIG && CONFIG.whatsapp) || '');
+  Object.assign(AIP,{mode, src:0, hist:[], idx:-1, tries:0, busy:false, style:AIP_STYLES[mode==='flyer'?5:0], note:'', msg:'', err:false,
+    fl:{biz:(CONFIG && CONFIG.businessName)||'', head:aipForm('name'), sub:'', price:price?(Number(price).toLocaleString('es-PY')+' Gs.'):'', wa:wa?('WhatsApp: '+wa):'', dark:true}});
+  let m = document.getElementById('aip'); if(!m){ m = document.createElement('div'); m.id = 'aip'; m.className = 'aip'; document.body.appendChild(m); }
+  aipRender();
+}
+function aipClose(){ const m = document.getElementById('aip'); if(m) m.remove(); }
+function aipCur(){ return AIP.idx>=0 ? AIP.hist[AIP.idx] : null; }
+function aipSrcUrl(){ return productFormImages[AIP.src] || productFormImages[0]; }
+function aipRender(){
+  const m = document.getElementById('aip'); if(!m) return;
+  const T = {enhance:'🪄 Mejorar foto', scene:'➕ Foto ambientada', flyer:'🎨 Crear flyer'}[AIP.mode];
+  const cur = aipCur(), fl = AIP.fl, e = escapeHtml;
+  const thumbs = productFormImages.map((im,i)=>`<img src="${im}" class="${i===AIP.src?'on':''}" onclick="AIP.src=${i}; aipRender()">`).join('');
+  const styleSel = AIP.mode==='enhance' ? '' : `<div class="form-row"><label>${AIP.mode==='flyer'?'Fondo del flyer':'Ambiente'}</label><select class="field" onchange="AIP.style=this.value">${AIP_STYLES.slice(0,AIP.mode==='flyer'?6:5).map(x=>`<option ${x===AIP.style?'selected':''}>${e(x)}</option>`).join('')}</select></div>`;
+  let result = '';
+  if(AIP.mode==='flyer'){
+    result = `<div class="aip-res"><canvas id="aip-cv" width="1080" height="1350"></canvas></div>
+      <div class="form-row"><label>Título</label><input class="field" value="${e(fl.head)}" oninput="AIP.fl.head=this.value; aipFlyerDraw()"></div>
+      <div class="form-row"><label>Texto extra (opcional)</label><input class="field" placeholder="Ej: Promo de fin de año" value="${e(fl.sub)}" oninput="AIP.fl.sub=this.value; aipFlyerDraw()"></div>
+      <div class="two-col"><div class="form-row"><label>Precio</label><input class="field" value="${e(fl.price)}" oninput="AIP.fl.price=this.value; aipFlyerDraw()"></div>
+      <div class="form-row"><label>WhatsApp</label><input class="field" value="${e(fl.wa)}" oninput="AIP.fl.wa=this.value; aipFlyerDraw()"></div></div>
+      <div class="form-row"><label>Nombre del negocio</label><input class="field" value="${e(fl.biz)}" oninput="AIP.fl.biz=this.value; aipFlyerDraw()"></div>
+      <div class="form-row"><label>Letras</label><select class="field" onchange="AIP.fl.dark=(this.value==='1'); aipFlyerDraw()"><option value="1" ${fl.dark?'selected':''}>Blancas (sobre fondo oscuro)</option><option value="0" ${fl.dark?'':'selected'}>Oscuras (sobre fondo claro)</option></select></div>
+      <p class="hint">El texto lo escribe la app (sin errores y sin costo). La IA solo crea el fondo.</p>`;
+  } else {
+    result = cur ? `<div class="aip-res"><img src="${cur}"></div>` : '';
+  }
+  const nav = AIP.hist.length>1 ? `<button class="btn btn-outline btn-sm" ${AIP.idx>0?'':'disabled'} onclick="aipNav(-1)">↩️ Anterior</button><span class="hint" style="align-self:center;margin:0;">${AIP.idx+1}/${AIP.hist.length}</span><button class="btn btn-outline btn-sm" ${AIP.idx<AIP.hist.length-1?'':'disabled'} onclick="aipNav(1)">↪️ Siguiente</button>` : '';
+  const actions = cur || AIP.mode==='flyer' ? `<div class="aip-row">
+      ${AIP.mode==='flyer' ? `<button class="btn btn-mango" onclick="aipUse()">✅ Usar como foto</button><button class="btn btn-outline" onclick="aipDownload()">⬇️ Descargar</button><button class="btn btn-outline" onclick="aipShare()">📤 Compartir</button>` : `<button class="btn btn-mango" onclick="aipUse()">✅ Usar esta</button>`}
+      ${cur?`<button class="btn btn-outline" onclick="aipDiscard()">❌ Descartar</button><button class="btn btn-outline" onclick="aipGo()">🔄 Generar otra</button>`:''}
+    </div>
+    ${nav?`<div class="aip-row">${nav}</div>`:''}
+    ${cur?`<div class="form-row"><label>✏️ Pedir un cambio</label><div style="display:flex; gap:6px;"><input class="field" id="aip-change" placeholder="Ej: fondo más claro, sin la mesa..." style="flex:1;"><button class="btn btn-outline btn-sm" onclick="aipChange()">Aplicar</button></div></div>`:''}` : '';
+  m.innerHTML = `<div class="aip-box">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;"><h3>${T}</h3><button class="btn btn-outline btn-sm" onclick="aipClose()">✕ Cerrar</button></div>
+    <label class="hint" style="display:block;">Foto de partida</label><div class="aip-thumbs">${thumbs}</div>
+    ${styleSel}
+    <div class="form-row"><label>Algo más que quieras (opcional)</label><input class="field" placeholder="Ej: que se vea elegante" value="${e(AIP.note)}" oninput="AIP.note=this.value"></div>
+    <button class="btn btn-mango btn-block" id="aip-go" onclick="aipGo()" ${AIP.busy?'disabled':''}>${AIP.busy?'⏳ Creando… (puede tardar 20-40 segundos)':(cur?'✨ Crear de nuevo':'✨ Crear con IA')}</button>
+    <p class="hint" id="aip-msg" style="${AIP.err?'color:#c0392b;':''}">${e(AIP.msg)}${AIP.tries?` Intentos: ${AIP.tries}.`:''}</p>
+    ${result}${actions}
+    <p class="hint">La foto original no se modifica. Cada intento usa tu clave de Gemini (puede tener costo según tu plan con Google).</p>
+  </div>`;
+  if(AIP.mode==='flyer') aipFlyerDraw();
+}
+function aipPrompt(){
+  const note = AIP.note.trim() ? (' Pedido extra: '+AIP.note.trim()+'.') : '';
+  if(AIP.mode==='enhance') return 'Mejorá esta foto de producto para un catálogo de ventas: corregí la luz y el color para que se vea natural y apetecible, con más nitidez y un fondo limpio y prolijo.'+note+AIP_KEEP;
+  if(AIP.mode==='scene') return 'Colocá este mismo producto en este ambiente: '+AIP.style+'. Foto realista de catálogo, con el producto bien visible y protagonista.'+note+AIP_KEEP;
+  return 'Creá una imagen vertical (proporción 4:5) para usar de fondo de un volante publicitario: el mismo producto de la foto, bien visible y centrado, en este ambiente: '+AIP.style+'. Dejá espacio libre y tranquilo arriba y abajo para poner texto después.'+note+AIP_KEEP;
+}
+async function aipGo(change){
+  if(AIP.busy) return; const slot = aiGemSlot();
+  if(!slot){ AIP.msg = 'Conectá Google Gemini en 🤖 Conexión de IA.'; AIP.err = true; aipRender(); return; }
+  AIP.busy = true; AIP.msg = ''; AIP.err = false; aipRender();
+  try{
+    const orig = await aiPhotoB64(aipSrcUrl(), 1024);
+    let prompt = aipPrompt(), inputs = [orig];
+    if(change){
+      const prev = await aiPhotoB64(aipCur(), 1024); inputs = [orig, prev];
+      prompt = 'Te paso 2 imágenes: la primera es la foto REAL original del producto y la segunda es una versión creada antes. Hacé una versión nueva a partir de la segunda aplicando este cambio: "'+change+'".'+(AIP.mode==='flyer'?' Seguí sin poner texto en la imagen.':'')+AIP_KEEP;
+    }
+    const out = await aiImageCall(slot, prompt, inputs);
+    AIP.hist.push(out); AIP.idx = AIP.hist.length-1; AIP.tries++; AIP.msg = '✅ Listo. Revisá el borrador.';
+  }catch(e){ AIP.msg = '❌ '+String((e&&e.message)||e).slice(0,200); AIP.err = true; }
+  AIP.busy = false; aipRender();
+}
+function aipChange(){ const i = document.getElementById('aip-change'); const v = i ? i.value.trim() : ''; if(!v){ toast('Escribí qué querés cambiar.'); return; } aipGo(v); }
+function aipNav(d){ const n = AIP.idx + d; if(n<0 || n>=AIP.hist.length) return; AIP.idx = n; AIP.msg=''; aipRender(); }
+function aipDiscard(){ if(AIP.idx<0) return; AIP.hist.splice(AIP.idx,1); AIP.idx = Math.min(AIP.idx, AIP.hist.length-1); AIP.msg = 'Borrador descartado.'; AIP.err = false; aipRender(); }
+async function aipUse(){
+  try{
+    let data;
+    if(AIP.mode==='flyer'){ aipFlyerDraw(); await aipFlyerWait(); data = document.getElementById('aip-cv').toDataURL('image/jpeg',0.8); }
+    else { const cur = aipCur(); if(!cur) return; data = await aiPhotoB64Q(cur, 900, 0.72); }
+    if(productFormImages.length >= maxProdImages()){ toast('Ya tenés el máximo de fotos ('+maxProdImages()+'). Quitá una y probá de nuevo.'); return; }
+    productFormImages.push(data); refreshImgPreview(); aipClose(); toast('Foto agregada ✅ (se guarda cuando guardes el producto)');
+  }catch(e){ toast('No se pudo agregar la foto.'); }
+}
+/* Flyer: la IA hace el fondo; el texto lo dibuja la app */
+let AIP_BGIMG = null, AIP_BGSRC = '';
+function aipFlyerWait(){ return new Promise(r=>setTimeout(r,50)); }
+function aipWrap(ctx, text, maxW){
+  const words = String(text||'').split(/\s+/).filter(Boolean), lines = []; let cur = '';
+  for(const w of words){ const t = cur ? cur+' '+w : w; if(ctx.measureText(t).width > maxW && cur){ lines.push(cur); cur = w; } else cur = t; }
+  if(cur) lines.push(cur); return lines;
+}
+function aipFlyerDraw(){
+  const cv = document.getElementById('aip-cv'); if(!cv) return;
+  const src = aipCur() || aipSrcUrl();
+  if(AIP_BGSRC !== src){
+    AIP_BGSRC = src; AIP_BGIMG = null;
+    aiLoadImg(src).then(im=>{ if(AIP_BGSRC===src){ AIP_BGIMG = im; aipFlyerDraw(); } }).catch(()=>{});
+  }
+  const W = 1080, H = 1350, ctx = cv.getContext('2d'), fl = AIP.fl, dark = fl.dark;
+  ctx.fillStyle = dark ? '#222' : '#f5f5f5'; ctx.fillRect(0,0,W,H);
+  const im = AIP_BGIMG;
+  if(im){ const k = Math.max(W/im.naturalWidth, H/im.naturalHeight), w = im.naturalWidth*k, h = im.naturalHeight*k; ctx.drawImage(im,(W-w)/2,(H-h)/2,w,h); }
+  const base = dark ? '0,0,0' : '255,255,255';
+  let g = ctx.createLinearGradient(0,0,0,260); g.addColorStop(0,'rgba('+base+',.7)'); g.addColorStop(1,'rgba('+base+',0)'); ctx.fillStyle = g; ctx.fillRect(0,0,W,260);
+  g = ctx.createLinearGradient(0,H-560,0,H); g.addColorStop(0,'rgba('+base+',0)'); g.addColorStop(.55,'rgba('+base+',.78)'); g.addColorStop(1,'rgba('+base+',.9)'); ctx.fillStyle = g; ctx.fillRect(0,H-560,W,560);
+  const fg = dark ? '#ffffff' : '#222222';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = fg;
+  const F = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+  if(fl.biz){ ctx.font = '700 50px '+F; ctx.fillText(fl.biz.slice(0,34), W/2, 100); }
+  let y = H - 60;
+  if(fl.wa){ ctx.font = '600 44px '+F; ctx.fillText(fl.wa.slice(0,40), W/2, y); y -= 80; }
+  if(fl.price){
+    ctx.font = '800 84px '+F; const pw = Math.min(W-120, ctx.measureText(fl.price).width + 90), ph = 118;
+    ctx.fillStyle = '#e8590c'; const x0 = (W-pw)/2, y0 = y-ph+22, rr = 59;
+    ctx.beginPath(); ctx.moveTo(x0+rr,y0); ctx.arcTo(x0+pw,y0,x0+pw,y0+ph,rr); ctx.arcTo(x0+pw,y0+ph,x0,y0+ph,rr); ctx.arcTo(x0,y0+ph,x0,y0,rr); ctx.arcTo(x0,y0,x0+pw,y0,rr); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(fl.price, W/2, y0+ph-30, pw-30); y = y0 - 40;
+  }
+  ctx.fillStyle = fg;
+  if(fl.sub){ ctx.font = '600 46px '+F; const ls = aipWrap(ctx, fl.sub, W-140).slice(0,2); for(let i=ls.length-1;i>=0;i--){ ctx.fillText(ls[i], W/2, y); y -= 56; } y -= 6; }
+  if(fl.head){ let fs = 96; ctx.font = '800 '+fs+'px '+F; let ls = aipWrap(ctx, fl.head, W-120); while(ls.length>3 && fs>52){ fs -= 6; ctx.font = '800 '+fs+'px '+F; ls = aipWrap(ctx, fl.head, W-120); } ls = ls.slice(0,3); for(let i=ls.length-1;i>=0;i--){ ctx.fillText(ls[i], W/2, y); y -= fs*1.1; } }
+}
+function aipBlob(){ return new Promise(r=>{ const cv = document.getElementById('aip-cv'); cv.toBlob(b=>r(b),'image/png'); }); }
+async function aipDownload(){
+  try{ aipFlyerDraw(); const b = await aipBlob(); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'flyer-'+((AIP.fl.head||'producto').toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,30))+'.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); toast('Flyer descargado ✅'); }
+  catch(e){ toast('No se pudo descargar (la foto vive en otro sitio sin permiso). Probá "Usar como foto".'); }
+}
+async function aipShare(){
+  try{
+    aipFlyerDraw(); const b = await aipBlob(); const f = new File([b],'flyer.png',{type:'image/png'});
+    if(navigator.canShare && navigator.canShare({files:[f]})){ await navigator.share({files:[f], text:AIP.fl.head||''}); }
+    else { await aipDownload(); }
+  }catch(e){ if(e && e.name==='AbortError') return; toast('No se pudo compartir. Probá "Descargar".'); }
+}
+
 let REL_RAF = 0, REL_RESUME = 0;
 function relStop(){ if(REL_RAF){ cancelAnimationFrame(REL_RAF); REL_RAF = 0; } clearTimeout(REL_RESUME); }
 function relInit(){
@@ -6086,7 +6415,7 @@ function trackLoadOnce(){
    - Sin ese parámetro se muestra la página de la plataforma (crear tienda,
      mis tiendas y el panel del administrador general).
    ========================================================================= */
-const APP_VERSION = 'v67'; const APP_VERSION_FULL = 'v67 · 24/12/2026 10:30';
+const APP_VERSION = 'v69'; const APP_VERSION_FULL = 'v69 · 25/12/2026 19:05';
 function appVerHtml(){ return `<div style="opacity:.55; font-size:11px; margin-top:4px;">Versión ${APP_VERSION_FULL}</div>`; }
 const FEATURE_DEFS = [
   ['banner','📢 Banner de publicidad'],['welcome','👋 Pantalla de bienvenida'],
@@ -6766,6 +7095,7 @@ function render(){
   else if(parts[0]==='admin' && parts[1]==='cuadrados'){ html = viewAdminSq(); }
   else if(parts[0]==='admin' && parts[1]==='asistente'){ html = viewAdminAsistente(); }
   else if(parts[0]==='admin' && parts[1]==='productos'){ html = viewAdminProductos(); }
+  else if(parts[0]==='admin' && parts[1]==='ia'){ html = viewAdminIA(); }
   else if(parts[0]==='admin' && parts[1]==='interesar'){ html = viewAdminInteresar(); setTimeout(relRefresh,0); }
   else if(parts[0]==='admin' && parts[1]==='avisos'){ html = viewAdminAvisos(); }
   else if(parts[0]==='admin' && parts[1]==='metricas'){ html = viewAdminMetricas(); }
