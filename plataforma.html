@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>Catalogo_de_ventas_v65_2026-12-24_0100</title>
+<title>Catalogo_de_ventas_v67_2026-12-24_1030</title>
 <link rel="manifest" id="pwa-manifest">
 <meta name="theme-color" content="#F5F6F8">
 <meta name="description" content="Mirá los productos y pedí por WhatsApp.">
@@ -167,21 +167,18 @@ body.no-scroll-page{overflow:hidden; height:100dvh; padding-bottom:0;}
 .lb-count{position:absolute; bottom:14px; left:0; right:0; text-align:center; color:#fff; font-size:13px; font-weight:700;}
 
 .pd-fixed-info{flex:0 0 auto;}
-.rel-wrap{flex:1 1 150px;min-height:150px;padding:6px 0 4px;overflow:hidden;display:flex;flex-direction:column;container-type:size;}
-.pd-flexcontent:has(.rel-wrap) .pd-flex-gallery:not(.pano){flex-grow:3;}
+.rel-wrap{flex:1 1 200px;min-height:200px;padding:6px 0 4px;overflow:hidden;display:flex;flex-direction:column;container-type:size;}
+.pd-flexcontent:has(.rel-wrap) .pd-flex-gallery:not(.pano){flex-grow:2;}
+.pd-flexcontent:has(.rel-wrap) .pd-flex-gallery.vert{min-height:150px;}
 .rel-title{flex:0 0 auto;font-size:14px;font-weight:800;margin:0 14px 6px;}
-.rel-view{flex:1 1 auto;min-height:0;overflow:hidden;width:100%;display:flex;align-items:center;}
-.rel-track{display:flex;gap:10px;width:max-content;animation:relMove var(--relDur,30s) linear infinite;animation-delay:var(--relDel,0s);will-change:transform;}
-.rel-track.rev{animation-direction:reverse;}
-.rel-view:active .rel-track{animation-play-state:paused;}
-.rel-track.static{animation:none;padding:0 14px;}
-@keyframes relMove{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-.rel-card{flex:0 0 auto;width:clamp(100px, calc((100cqh - 40px) * .5), 190px);cursor:pointer;}
-.rel-card .rt{width:100%;aspect-ratio:1/.85;border-radius:12px;background:#eee center/cover no-repeat;}
-.rel-card .rn{font-size:12px;line-height:1.25;margin-top:4px;height:30px;overflow:hidden;font-weight:600;}
-.rel-card .rp{font-size:12px;font-weight:800;color:var(--teal,#0E7C7B);}
+.rel-view{flex:1 1 auto;min-height:0;overflow-x:auto;overflow-y:hidden;width:100%;display:flex;align-items:center;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;}
+.rel-view::-webkit-scrollbar{display:none;}
+.rel-track{display:flex;gap:10px;width:max-content;padding:0 14px;}
+.rel-card{flex:0 0 auto;width:clamp(130px, calc((100cqh - 84px) / .92), 340px);cursor:pointer;}
+.rel-card .rt{width:100%;aspect-ratio:1/.9;border-radius:12px;background:#eee center/cover no-repeat;}
+.rel-card .rn{font-size:13px;line-height:1.25;margin-top:4px;height:30px;overflow:hidden;font-weight:600;}
+.rel-card .rp{font-size:14px;font-weight:800;color:var(--teal,#0E7C7B);}
 @media (max-height:719px){.rel-wrap{display:none;}}
-@media (prefers-reduced-motion:reduce){.rel-view{overflow-x:auto;}.rel-track{animation:none;}}
 .edit-pencil{position:absolute;right:6px;bottom:6px;width:32px;height:32px;border-radius:50%;border:0;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.3);font-size:15px;cursor:pointer;z-index:3;display:flex;align-items:center;justify-content:center;padding:0;}
 .edit-pencil.inl{position:static;display:inline-flex;margin-left:8px;vertical-align:middle;width:28px;height:28px;font-size:13px;box-shadow:0 0 0 1px #ccc;}
 .pd-desc-clamp{display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:var(--ink-soft); font-size:12.5px; line-height:1.35; margin:6px 0;}
@@ -1543,7 +1540,7 @@ async function wizGo(n){ if(await wizSave({step:n})) navigate('#/admin/asistente
 async function wizFinish(){ if(await wizSave({done:true})){ toast('¡Tu tienda está lista! 🎉'); navigate('#/admin'); } }
 async function wizSkipAll(){ if(!confirm('¿Terminar el asistente? Podés configurar todo después desde el panel.')) return; await wizFinish(); }
 function galleryAllowed(g){ return g==='classic' || g==='vertical' || (g==='show' ? feat('gallery_slideshow') : ((g==='collage'||g==='swipe') ? feat('gallery_collage') : false)); }
-function defaultGalleryOk(){ const g = CONFIG && CONFIG.defaultGallery; return (g && galleryAllowed(g)) ? g : 'classic'; }
+function defaultGalleryOk(){ const g = CONFIG && CONFIG.defaultGallery; return (g && galleryAllowed(g)) ? g : 'vertical'; }
 function galleryOptionsHtml(sel){ return GALLERY_TYPES.map(g=>{ const ok = galleryAllowed(g[0]); return `<option value="${g[0]}" ${ok?'':'disabled'} ${sel===g[0]?'selected':''}>${ok?'':'🔒 '}${g[1]}${ok?'':' (plan superior)'}</option>`; }).join(''); }
 async function wizSaveGallery(){
   const sel = document.getElementById('wz-gal'); if(!sel) return;
@@ -1552,13 +1549,17 @@ async function wizSaveGallery(){
   CONFIG = updated; toast('Guardado.');
   if(wizActive() && (CONFIG.wiz||{}).step===5) wizGo(6);
 }
-async function applyGalleryToAll(){
-  const sel = document.getElementById('dg-gal'); const mode = sel ? sel.value : defaultGalleryOk();
+async function applyGalleryToAll(selId){
+  const sel = document.getElementById(selId || 'dg-gal'); const mode = sel ? sel.value : defaultGalleryOk();
   if(!galleryAllowed(mode)){ toast('Esa vista no está en tu plan.'); return; }
   const ids = Object.keys(PRODUCTS); if(!ids.length){ toast('Todavía no tenés productos.'); return; }
   if(!confirm('¿Cambiar la vista de fotos de tus '+ids.length+' producto(s)?')) return;
   const ok = await admBulkWrite(ids, p=>({...prodClean(p), gallery: mode, u:Date.now()}), 'Vista cambiada en '+ids.length+' producto(s).');
-  if(ok) ids.forEach(id=>{ PRODUCTS[id].gallery = mode; });
+  if(ok){
+    ids.forEach(id=>{ PRODUCTS[id].gallery = mode; });
+    try{ const updated = {...CONFIG, defaultGallery: mode}; const r = await withTimeout(dbSave('config', updated), 8000); if(r!==false && r!=='__timeout__') CONFIG = updated; }catch(e){}
+    toast('Listo: todos tus productos y los nuevos usan esa vista.');
+  }
 }
 
 /* v53: aviso de nuevos beneficios al subir de plan */
@@ -2493,7 +2494,8 @@ function setupPgs(fx, secs){
   el.addEventListener('touchend', e=>{ if(x0===null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if(Math.abs(dx)>40){ window.__pgsMoved = true; setTimeout(()=>{window.__pgsMoved=false;},300); pgsGo(pgsIdx + (dx<0?1:-1)); } }, {passive:true});
 }
 function productGalleryHtml(p, images, idx){
-  let mode = p.gallery==='vertical' ? 'vertical' : ((images.length>1 && p.gallery) ? p.gallery : 'classic');
+  const pg = p.gallery || defaultGalleryOk();
+  let mode = pg==='vertical' ? 'vertical' : ((images.length>1 && pg) ? pg : 'classic');
   if((mode==='collage'||mode==='swipe') && !feat('gallery_collage')) mode = 'classic';
   if(mode==='show' && !feat('gallery_slideshow')) mode = 'classic';
   window.__lbImgs = images; window.__a11yName = p.name || '';
@@ -5276,13 +5278,46 @@ function relCardHtml(x){
 }
 function relatedHtml(p){
   const l = relatedList(p); if(!l.length) return '';
-  const dir = (CONFIG && CONFIG.relDir==='right') ? ' rev' : '';
+  const dir = (CONFIG && CONFIG.relDir==='right') ? 'right' : 'left';
   const title = `<div class="rel-title">✨ ${t('También te puede interesar')}</div>`;
   if(l.length<=3) return `<div class="rel-wrap">${title}<div class="rel-view"><div class="rel-track static">${l.map(relCardHtml).join('')}</div></div></div>`;
   let half = l.slice(); while(half.length*106 < 760) half = half.concat(l);
-  const dur = Math.max(16, half.length*4.5);
-  const del = -((Date.now()/1000) % dur).toFixed(2);
-  return `<div class="rel-wrap">${title}<div class="rel-view"><div class="rel-track${dir}" style="--relDur:${dur}s;--relDel:${del}s">${half.map(relCardHtml).join('')}${half.map(relCardHtml).join('')}</div></div></div>`;
+  const one = half.map(relCardHtml).join('');
+  return `<div class="rel-wrap">${title}<div class="rel-view" data-rel="1" data-dir="${dir}" data-n="${half.length}"><div class="rel-track">${one}${one}</div></div></div>`;
+}
+let REL_RAF = 0, REL_RESUME = 0;
+function relStop(){ if(REL_RAF){ cancelAnimationFrame(REL_RAF); REL_RAF = 0; } clearTimeout(REL_RESUME); }
+function relInit(){
+  relStop();
+  const el = document.querySelector('.rel-view[data-rel]'); if(!el) return;
+  try{ if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return; }catch(e){}
+  try{ if(el.__relAc) el.__relAc.abort(); }catch(e){} const ac = new AbortController(); el.__relAc = ac; const SG = {signal: ac.signal};
+  const tr = el.firstElementChild, n = Number(el.dataset.n)||0; if(!tr || !n || !tr.children[n]) return;
+  const dirSign = el.dataset.dir==='right' ? -1 : 1, speed = 38; // px por segundo
+  const half = ()=> tr.children[n].offsetLeft - tr.children[0].offsetLeft;
+  let pos = ((Date.now()/1000)*speed) % (half()||1); if(dirSign<0) pos = (half()||1) - pos;
+  el.scrollLeft = pos;
+  let paused = false, last = 0;
+  const pause = ()=>{ paused = true; clearTimeout(REL_RESUME); };
+  const resume = (ms)=>{ clearTimeout(REL_RESUME); REL_RESUME = setTimeout(()=>{ pos = el.scrollLeft; paused = false; }, ms); };
+  el.addEventListener('touchstart', pause, {passive:true, signal:ac.signal});
+  el.addEventListener('touchend', ()=>resume(2200), {passive:true, signal:ac.signal});
+  el.addEventListener('touchcancel', ()=>resume(2200), {passive:true, signal:ac.signal});
+  el.addEventListener('mousedown', pause, SG);
+  el.addEventListener('mouseup', ()=>resume(1500), SG);
+  el.addEventListener('wheel', ()=>{ pause(); resume(1500); }, {passive:true, signal:ac.signal});
+  el.addEventListener('scroll', ()=>{ const h = half(); if(!h) return; if(el.scrollLeft >= h){ el.scrollLeft -= h; pos = el.scrollLeft; } else if(el.scrollLeft <= 0 && paused){ el.scrollLeft += h - 2; pos = el.scrollLeft; } }, {passive:true, signal:ac.signal});
+  const step = (ts)=>{
+    if(!el.isConnected){ REL_RAF = 0; return; }
+    if(!last) last = ts; const dt = Math.min(0.1, (ts-last)/1000); last = ts;
+    if(!paused){
+      const h = half(); if(Math.abs(el.scrollLeft - pos) > 3 && Math.abs(el.scrollLeft - pos) < h - 3) pos = el.scrollLeft; pos += dirSign*speed*dt;
+      if(pos >= h) pos -= h; else if(pos < 0) pos += h;
+      el.scrollLeft = pos;
+    }
+    REL_RAF = requestAnimationFrame(step);
+  };
+  REL_RAF = requestAnimationFrame(step);
 }
 
 let REL_SEL = new Set(), REL_N = 40;
@@ -5349,6 +5384,12 @@ function viewAdminProductos(){
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
       <select class="field" id="adm-cat" style="flex:1; min-width:150px;" onchange="admFilterChange()"><option value="">Todas las categorías</option>${catOpts}</select>
       <select class="field" id="adm-ph" style="flex:1; min-width:150px;" onchange="admFilterChange()"><option value="">Con y sin foto</option><option value="con">📷 Solo con foto (${conF})</option><option value="sin">🚫 Solo sin foto (${n-conF})</option></select>
+    </div>
+    <div class="form-row" style="background:#fff; border:1px solid #e3e6ee; border-radius:12px; padding:10px; margin:8px 0;">
+      <label style="font-weight:700;">🖼️ Vista de las fotos de los productos</label>
+      <select class="field" id="adm-gal">${galleryOptionsHtml(defaultGalleryOk())}</select>
+      <p class="hint" style="margin:4px 0 8px;">Elegí cómo se ven las fotos. Se aplica a <b>todos</b> tus productos (los ya cargados y los nuevos).</p>
+      <button type="button" class="btn btn-mango btn-sm" onclick="applyGalleryToAll('adm-gal')">Poner en todos mis productos</button>
     </div>
     <div id="adm-tools">${admToolsHtml()}</div>
     <div class="table-wrap"><table class="admin-table">
@@ -6045,7 +6086,7 @@ function trackLoadOnce(){
    - Sin ese parámetro se muestra la página de la plataforma (crear tienda,
      mis tiendas y el panel del administrador general).
    ========================================================================= */
-const APP_VERSION = 'v65'; const APP_VERSION_FULL = 'v65 · 24/12/2026 01:00';
+const APP_VERSION = 'v67'; const APP_VERSION_FULL = 'v67 · 24/12/2026 10:30';
 function appVerHtml(){ return `<div style="opacity:.55; font-size:11px; margin-top:4px;">Versión ${APP_VERSION_FULL}</div>`; }
 const FEATURE_DEFS = [
   ['banner','📢 Banner de publicidad'],['welcome','👋 Pantalla de bienvenida'],
@@ -6691,7 +6732,7 @@ function platformAfterRender(parts){
 function render(){
   checkAdminFromUrl();
   { const _p=parseHash().parts; if(!(_p[0]==='admin'&&_p[1]==='producto'&&_p[3]==='editar')) window.__editBack=null; }
-  stopBanner(); sqStopAll(); stopPgs(); coverStop();
+  stopBanner(); sqStopAll(); stopPgs(); coverStop(); relStop();
   { const lb = document.getElementById('lb-back'); if(lb) lb.remove(); }
   const {parts, query} = parseHash();
   const root = document.getElementById('app');
@@ -6748,6 +6789,7 @@ function render(){
   if(parts[0]==='admin' && parts[1]==='vendedores' && adminSession && wsOn()){ wsLoadSellers(); }
   if(parts[0]==='admin' && parts[1]==='cuentas' && adminSession && wsOn()){ wsLoadCuentas(); }
   if(parts[0]==='producto' && parts[1] && PRODUCTS[parts[1]]){ const pp = PRODUCTS[parts[1]]; if(pp.gallery==='show') setupPgs(pp.fx||'fade', pp.secs||3); }
+  if(parts[0]==='producto') setTimeout(relInit, 60);
   maybeShowWelcome();
   if(parts[0]!=='admin' && parts[0]!=='vendedor') trApply(root);
   if(document.getElementById('cv')){ cvIdx = 0; coverStart(); }
