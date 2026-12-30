@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>Catalogo_de_ventas_v69_2026-12-25_1905</title>
+<title>Catalogo_de_ventas_v71_2026-12-27_1200</title>
 <link rel="manifest" id="pwa-manifest">
 <meta name="theme-color" content="#F5F6F8">
 <meta name="description" content="Mirá los productos y pedí por WhatsApp.">
@@ -3163,9 +3163,8 @@ async function prepShare(){
 }
 // Comparte la foto de la tienda junto con el link (así en WhatsApp sale la imagen y no solo el link).
 async function shareStore(){
-  const url = publicLink(); const title = CONFIG.businessName;
-  const slogan = (CONFIG.tagline||'').trim();
-  const text = '*' + title + '* 👇\n' + (slogan ? slogan + '\n' : '') + 'Mirá el catálogo y pedí desde tu celular:\n' + url;
+  const url = publicLink(); const title = String(CONFIG.businessName||'').replace(/\*/g,'').trim();
+  const text = '👇 Mirá el catálogo de *' + title + '* y pedí desde tu celular:\n' + url;
   const cardLink = !!PLATFORM.share_base;
   if(cardLink){
     try{ if(navigator.share){ await navigator.share({text}); return; } }catch(e){ if(e && e.name==='AbortError') return; console.warn(e); }
@@ -3785,6 +3784,7 @@ function viewAdmin(){
       <button class="act-tile" onclick="navigate('#/admin/tienda')"><span class="ic">✏️</span>Editar mi tienda</button>
       <button class="act-tile" onclick="navigate('#/admin/interesar')"><span class="ic">✨</span>Te puede interesar</button>
       <button class="act-tile" onclick="navigate('#/admin/ia')"><span class="ic">🤖</span>Conexión de IA</button>
+      <button class="act-tile" onclick="navigate('#/admin/compartir')"><span class="ic">🖼️</span>Vista previa al compartir</button>
       <button class="act-tile" onclick="location.href=platformUrl()+'#/mis-tiendas'"><span class="ic">🏪</span>Mis tiendas</button>
       <button class="act-tile" onclick="navigate('#/admin/configuracion')"><span class="ic">⚙️</span>Envíos y cupones</button>
       <button class="act-tile" onclick="navigate('#/admin/banners')"><span class="ic">📢</span>Banner de publicidad${feat('banner')?'':' 🔒'}</button>
@@ -5614,6 +5614,133 @@ async function aipShare(){
   }catch(e){ if(e && e.name==='AbortError') return; toast('No se pudo compartir. Probá "Descargar".'); }
 }
 
+
+/* ===== v70: imagen de vista previa al compartir (1200x630, proporción que WhatsApp muestra grande) ===== */
+function shpWrap(ctx, text, maxW){
+  const words = String(text||'').split(/\s+/).filter(Boolean), lines = []; let cur = '';
+  for(const w of words){ const t = cur ? cur+' '+w : w; if(ctx.measureText(t).width > maxW && cur){ lines.push(cur); cur = w; } else cur = t; }
+  if(cur) lines.push(cur); return lines;
+}
+async function shpBuild(cv){
+  const W = 1200, H = 630; cv.width = W; cv.height = H; const ctx = cv.getContext('2d');
+  const name = String((CONFIG && CONFIG.businessName)||'Mi tienda').trim(), tag = String((CONFIG && CONFIG.tagline)||'').trim();
+  let cover = null, logo = null;
+  try{ if(CONFIG.cover && isImgSrc(CONFIG.cover)) cover = await aiLoadImg(CONFIG.cover); }catch(e){}
+  try{ if(CONFIG.logo && isImgSrc(CONFIG.logo)) logo = await aiLoadImg(CONFIG.logo); }catch(e){}
+  const base = cover || logo;
+  // fondo: la misma imagen, achicada y agrandada (efecto desenfocado en todos los celulares)
+  ctx.fillStyle = '#1f2937'; ctx.fillRect(0,0,W,H);
+  if(base){
+    const t = document.createElement('canvas'); t.width = 24; t.height = 13; t.getContext('2d').drawImage(base,0,0,24,13);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(t,0,0,W,H);
+  }
+  ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.fillRect(0,0,W,H);
+  const F = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+  let topH = 0;
+  if(cover){
+    // banner entero (sin recortar), arriba, lo más grande posible
+    const maxH = 380, r = cover.naturalWidth / cover.naturalHeight;
+    let w = W, h = W / r; if(h > maxH){ h = maxH; w = h * r; }
+    ctx.drawImage(cover, (W-w)/2, 0, w, h); topH = h;
+  }
+  const areaTop = cover ? topH : 0, areaH = H - areaTop;
+  const lx = 60; let tx = lx;
+  const cy = areaTop + areaH/2;
+  if(logo){
+    const d = cover ? 150 : 240; const x = lx, y = cy - d/2;
+    ctx.save(); ctx.beginPath(); ctx.arc(x+d/2, y+d/2, d/2, 0, Math.PI*2); ctx.closePath(); ctx.clip();
+    ctx.fillStyle = '#fff'; ctx.fillRect(x,y,d,d);
+    const k = Math.max(d/logo.naturalWidth, d/logo.naturalHeight), w = logo.naturalWidth*k, h = logo.naturalHeight*k; ctx.drawImage(logo, x+(d-w)/2, y+(d-h)/2, w, h);
+    ctx.restore(); ctx.lineWidth = 6; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(x+d/2, y+d/2, d/2, 0, Math.PI*2); ctx.stroke();
+    tx = lx + d + 36;
+  }
+  const maxW = W - tx - 50;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#fff';
+  let fs = cover ? 64 : 84; ctx.font = '800 '+fs+'px '+F; let nl = shpWrap(ctx, name, maxW);
+  while(nl.length > 2 && fs > 40){ fs -= 4; ctx.font = '800 '+fs+'px '+F; nl = shpWrap(ctx, name, maxW); }
+  nl = nl.slice(0,2);
+  const tfs = cover ? 32 : 40; ctx.font = '500 '+tfs+'px '+F;
+  const tl = tag ? shpWrap(ctx, tag, maxW).slice(0, cover ? 1 : 2) : [];
+  const pillH = 56, blockH = nl.length*fs*1.1 + (tl.length ? tl.length*tfs*1.3 + 8 : 0) + 16 + pillH;
+  let y = cy - blockH/2 + fs;
+  ctx.font = '800 '+fs+'px '+F; nl.forEach(l=>{ ctx.fillText(l, tx, y); y += fs*1.1; });
+  y -= fs*1.1 - tfs*1.3 - 4;
+  ctx.font = '500 '+tfs+'px '+F; ctx.fillStyle = 'rgba(255,255,255,.92)'; tl.forEach(l=>{ ctx.fillText(l, tx, y); y += tfs*1.3; });
+  y += tl.length ? 0 : (fs*0.1);
+  const txt = 'Catálogo online · Pedí por WhatsApp'; ctx.font = '700 28px '+F; const pw = Math.min(maxW, ctx.measureText(txt).width + 48);
+  const py = y + 6; ctx.fillStyle = '#25D366'; ctx.beginPath(); const rr = pillH/2;
+  ctx.moveTo(tx+rr,py); ctx.arcTo(tx+pw,py,tx+pw,py+pillH,rr); ctx.arcTo(tx+pw,py+pillH,tx,py+pillH,rr); ctx.arcTo(tx,py+pillH,tx,py,rr); ctx.arcTo(tx,py,tx+pw,py,rr); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillText(txt, tx+24, py+pillH/2+10, pw-30);
+}
+let SHP_MODE = 'auto', SHP_CUSTOM = null, SHP_INIT = false;
+function viewAdminCompartir(){
+  if(!gateAdmin()) return '';
+  if(!SHP_INIT){ SHP_INIT = true; SHP_MODE = (CONFIG && CONFIG.shareCustom && CONFIG.shareImg) ? 'custom' : 'auto'; SHP_CUSTOM = SHP_MODE==='custom' ? CONFIG.shareImg : null; }
+  const has = !!(CONFIG && CONFIG.shareImg);
+  return `${renderHeader()}<div class="container section">
+    <div class="section-head"><h2>🖼️ Vista previa al compartir</h2></div>
+    <p class="hint">Es la imagen que aparece cuando compartís el link de tu tienda por WhatsApp o redes. Podés dejar que la app la arme sola (con tu banner, logo, nombre y frase) o subir una imagen tuya.</p>
+    <div class="aip-res"><canvas id="shp-cv" width="1200" height="630" style="width:100%; height:auto;"></canvas></div>
+    <p class="hint" id="shp-msg">${has?(CONFIG.shareCustom?'✅ Tu imagen propia está activa en tu link.':'✅ El diseño automático está activo en tu link. Si cambiaste el logo, el banner o la frase, tocá "Actualizar".'):'Todavía no la activaste: tu link usa el banner tal cual.'}</p>
+    <div class="form-row"><label>📤 Subir mi propia imagen</label>
+      <input class="field" type="file" accept="image/*" onchange="shpPickFile(event)">
+      <p class="hint">Lo mejor es una imagen horizontal (parecida a 1200×630). Si es de otra forma, la app la acomoda sin recortarla. Ojo: el nombre y la frase ya se muestran debajo de la imagen, no hace falta escribirlos en ella.</p></div>
+    <button class="btn btn-outline btn-block" style="margin-bottom:8px;" onclick="shpAuto()">🎨 Usar el diseño automático</button>
+    <button class="btn btn-mango btn-block" id="shp-save" onclick="shpSave()">${has?'🔄 Guardar y activar':'✅ Crear y activar'}</button>
+    ${has?`<button class="btn btn-outline btn-block" style="margin-top:8px;" onclick="shpRemove()">Quitar (volver al banner)</button>`:''}
+    <p class="hint" style="margin-top:8px;">WhatsApp guarda las vistas previas unos días: un link que ya compartiste puede seguir mostrando la imagen vieja. Los links nuevos la muestran enseguida.</p>
+    <button class="btn btn-outline btn-block" style="margin-top:8px;" onclick="navigate('#/admin')">← Volver al panel</button>
+  </div>${renderFooter()}`;
+}
+async function shpDraw(){
+  const cv = document.getElementById('shp-cv'); if(!cv) return;
+  try{
+    if(SHP_MODE==='custom' && SHP_CUSTOM){ cv.width = 1200; cv.height = 630; const im = await aiLoadImg(SHP_CUSTOM); cv.getContext('2d').drawImage(im,0,0,1200,630); }
+    else await shpBuild(cv);
+  }catch(e){ console.warn(e); }
+}
+/* Imagen propia: se acomoda a 1200x630 sin recortar (fondo desenfocado si la forma no coincide) */
+async function shpFitCustom(src){
+  const im = await aiLoadImg(src), W = 1200, H = 630, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d');
+  const r = im.naturalWidth / im.naturalHeight, tr = W / H;
+  if(Math.abs(r/tr - 1) < 0.06){ ctx.drawImage(im,0,0,W,H); return cv.toDataURL('image/jpeg',0.88); }
+  const t = document.createElement('canvas'); t.width = 24; t.height = 13; t.getContext('2d').drawImage(im,0,0,24,13);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(t,0,0,W,H);
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(0,0,W,H);
+  let w = W, h = W / r; if(h > H){ h = H; w = H * r; }
+  ctx.drawImage(im,(W-w)/2,(H-h)/2,w,h); return cv.toDataURL('image/jpeg',0.88);
+}
+function shpPickFile(ev){
+  const f = ev.target.files && ev.target.files[0]; if(!f) return;
+  const rd = new FileReader();
+  rd.onload = async () => {
+    try{ SHP_CUSTOM = await shpFitCustom(rd.result); SHP_MODE = 'custom'; await shpDraw(); const m = document.getElementById('shp-msg'); if(m) m.textContent = 'Así se verá tu imagen. Tocá "Guardar y activar" para usarla.'; }
+    catch(e){ toast('No pude leer esa imagen.'); }
+  };
+  rd.readAsDataURL(f); ev.target.value = '';
+}
+function shpAuto(){ SHP_MODE = 'auto'; SHP_CUSTOM = null; shpDraw(); const m = document.getElementById('shp-msg'); if(m) m.textContent = 'Diseño automático. Tocá "Guardar y activar" para usarlo.'; }
+async function shpSave(){
+  const btn = document.getElementById('shp-save'), msg = document.getElementById('shp-msg'); if(btn) btn.disabled = true;
+  try{
+    let data, custom = false;
+    if(SHP_MODE==='custom' && SHP_CUSTOM){ data = SHP_CUSTOM; custom = true; }
+    else { const cv = document.createElement('canvas'); await shpBuild(cv); data = cv.toDataURL('image/jpeg', 0.86); }
+    const updated = {...CONFIG, shareImg:data, shareCustom:custom};
+    if(!custom) delete updated.shareCustom;
+    const r = await withTimeout(dbSave('config', updated), 20000);
+    if(r === '__timeout__' || r === false){ if(msg) msg.textContent = '❌ No se pudo guardar. Probá de nuevo.'; }
+    else { CONFIG = updated; toast('Vista previa activada ✅'); SHP_INIT = false; render(); setTimeout(shpDraw,60); return; }
+  }catch(e){ if(msg) msg.textContent = '❌ No se pudo crear la imagen (la foto no se pudo leer).'; }
+  if(btn) btn.disabled = false;
+}
+async function shpRemove(){
+  if(!confirm('¿Quitar la imagen de vista previa y volver a usar el banner tal cual?')) return;
+  const updated = {...CONFIG}; delete updated.shareImg; delete updated.shareCustom;
+  const r = await withTimeout(dbSave('config', updated), 8000); if(r === '__timeout__' || r === false) return;
+  CONFIG = updated; toast('Imagen quitada.'); SHP_INIT = false; render(); setTimeout(shpDraw,60);
+}
+
 let REL_RAF = 0, REL_RESUME = 0;
 function relStop(){ if(REL_RAF){ cancelAnimationFrame(REL_RAF); REL_RAF = 0; } clearTimeout(REL_RESUME); }
 function relInit(){
@@ -6415,7 +6542,7 @@ function trackLoadOnce(){
    - Sin ese parámetro se muestra la página de la plataforma (crear tienda,
      mis tiendas y el panel del administrador general).
    ========================================================================= */
-const APP_VERSION = 'v69'; const APP_VERSION_FULL = 'v69 · 25/12/2026 19:05';
+const APP_VERSION = 'v71'; const APP_VERSION_FULL = 'v71 · 27/12/2026 12:00';
 function appVerHtml(){ return `<div style="opacity:.55; font-size:11px; margin-top:4px;">Versión ${APP_VERSION_FULL}</div>`; }
 const FEATURE_DEFS = [
   ['banner','📢 Banner de publicidad'],['welcome','👋 Pantalla de bienvenida'],
@@ -7061,7 +7188,7 @@ function platformAfterRender(parts){
 function render(){
   checkAdminFromUrl();
   { const _p=parseHash().parts; if(!(_p[0]==='admin'&&_p[1]==='producto'&&_p[3]==='editar')) window.__editBack=null; }
-  stopBanner(); sqStopAll(); stopPgs(); coverStop(); relStop();
+  stopBanner(); sqStopAll(); stopPgs(); coverStop(); relStop(); if(!/^#\/admin\/compartir/.test(location.hash)) SHP_INIT = false;
   { const lb = document.getElementById('lb-back'); if(lb) lb.remove(); }
   const {parts, query} = parseHash();
   const root = document.getElementById('app');
@@ -7096,6 +7223,7 @@ function render(){
   else if(parts[0]==='admin' && parts[1]==='asistente'){ html = viewAdminAsistente(); }
   else if(parts[0]==='admin' && parts[1]==='productos'){ html = viewAdminProductos(); }
   else if(parts[0]==='admin' && parts[1]==='ia'){ html = viewAdminIA(); }
+  else if(parts[0]==='admin' && parts[1]==='compartir'){ html = viewAdminCompartir(); setTimeout(shpDraw,60); }
   else if(parts[0]==='admin' && parts[1]==='interesar'){ html = viewAdminInteresar(); setTimeout(relRefresh,0); }
   else if(parts[0]==='admin' && parts[1]==='avisos'){ html = viewAdminAvisos(); }
   else if(parts[0]==='admin' && parts[1]==='metricas'){ html = viewAdminMetricas(); }
