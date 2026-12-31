@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>Catalogo_de_ventas_v72_2026-12-30_2215</title>
+<title>Catalogo_de_ventas_v73_2026-12-31_0945</title>
 <link rel="manifest" id="pwa-manifest">
 <meta name="theme-color" content="#F5F6F8">
 <meta name="description" content="Mirá los productos y pedí por WhatsApp.">
@@ -6574,7 +6574,7 @@ function trackLoadOnce(){
    - Sin ese parámetro se muestra la página de la plataforma (crear tienda,
      mis tiendas y el panel del administrador general).
    ========================================================================= */
-const APP_VERSION = 'v72'; const APP_VERSION_FULL = 'v72 · 30/12/2026 22:15';
+const APP_VERSION = 'v73'; const APP_VERSION_FULL = 'v73 · 31/12/2026 09:45';
 function appVerHtml(){ return `<div style="opacity:.55; font-size:11px; margin-top:4px;">Versión ${APP_VERSION_FULL}</div>`; }
 const FEATURE_DEFS = [
   ['banner','📢 Banner de publicidad'],['welcome','👋 Pantalla de bienvenida'],
@@ -6922,7 +6922,7 @@ async function reportStore(){
 }
 
 /* ---------------- panel del administrador general ---------------- */
-const SUP = {stores:[], plans:[], payments:[], reports:[], q:'', st:'todos'};
+const SUP = {stores:[], plans:[], payments:[], reports:[], q:'', st:'todos', df:'todas', d1:'', d2:''};
 function viewSuper(tab){
   if(!AUTH_USER) return viewCrear();
   if(!ROLE.platform) return `${platHeader()}<div class="container section"><div class="form-card" style="text-align:center;"><h2>Sin permiso</h2><p class="hint">Esta cuenta no tiene permisos de administración de la plataforma.</p></div></div>`;
@@ -6959,7 +6959,30 @@ function supStoreStatusTag(s){
   const m = {active:['Activa','#1e7a3c'], paused:['Pausada','#b7791f'], banned:['Bloqueada','#c0392b']}[s.status] || [s.status,'#666'];
   return `<span class="tag" style="color:${m[1]};">${m[0]}</span>`;
 }
-function supMatchSt(s){ if(SUP.st==='eliminadas') return !!s.deleted_at; if(SUP.st==='todos') return true; return s.status===SUP.st && !s.deleted_at; }
+
+/* v73: tiendas nuevas — contadores y filtro por fecha de creación */
+function supDay0(d){ const x = new Date(d); x.setHours(0,0,0,0); return x.getTime(); }
+function supMatchDate(s){
+  const f = SUP.df || 'todas'; if(f==='todas') return true;
+  const t = new Date(s.created_at).getTime(); if(!t) return false;
+  const today = supDay0(Date.now()), DAY = 864e5;
+  if(f==='hoy') return t >= today;
+  if(f==='ayer') return t >= today - DAY && t < today;
+  if(f==='semana') return t >= Date.now() - 7*DAY;
+  if(f==='mes') return t >= Date.now() - 30*DAY;
+  if(f==='rango'){
+    const a = SUP.d1 ? supDay0(SUP.d1 + 'T00:00:00') : 0, b = SUP.d2 ? supDay0(SUP.d2 + 'T00:00:00') + DAY : Infinity;
+    return t >= a && t < b;
+  }
+  return true;
+}
+function supSetDate(f){ SUP.df = f; supRenderStores(); }
+function supSetRange(){ SUP.d1 = (document.getElementById('sup-d1')||{}).value || ''; SUP.d2 = (document.getElementById('sup-d2')||{}).value || ''; SUP.df = 'rango'; supRenderStoresList(); const c = document.getElementById('sup-datechips'); if(c) c.innerHTML = supDateChips(); }
+function supDateChips(){
+  const L = [['todas','Todas'],['hoy','Hoy'],['ayer','Ayer'],['semana','7 días'],['mes','30 días'],['rango','📅 Elegir fechas']];
+  return L.map(([k,t])=>`<button type="button" class="btn btn-sm ${ (SUP.df||'todas')===k ? 'btn-mango' : 'btn-outline'}" onclick="supSetDate('${k}')">${t}</button>`).join('');
+}
+function supMatchSt(s){ if(SUP.st==='eliminadas') return !!s.deleted_at; if(SUP.st==='todos') return (SUP.df && SUP.df!=='todas') ? !s.deleted_at : true; return s.status===SUP.st && !s.deleted_at; }
 function supRenderStores(){
   const box = document.getElementById('sup-body'); if(!box) return;
   const now = Date.now();
@@ -6975,6 +6998,11 @@ function supRenderStores(){
       <div class="stat-card"><div class="n">${paying.length}</div><div class="l">💎 Pagando</div></div>
       <div class="stat-card"><div class="n" style="font-size:16px;">${money(mrr)}</div><div class="l">💰 Ingreso mensual</div></div>
     </div>
+    ${(()=>{ const live = all.filter(x=>!x.deleted_at); const d0 = supDay0(Date.now()), n = Date.now(), c = (ms)=>live.filter(x=>new Date(x.created_at).getTime() >= ms).length;
+      const card = (k,v,l)=>`<div class="stat-card" style="cursor:pointer;${(SUP.df||'todas')===k?'outline:2px solid var(--mango, #e8590c);':''}" onclick="supSetDate('${k}')"><div class="n">${v}</div><div class="l">${l}</div></div>`;
+      return `<div class="stat-grid" style="margin-top:8px;">${card('hoy',c(d0),'🆕 Nuevas hoy')}${card('semana',c(n-7*864e5),'Últimos 7 días')}${card('mes',c(n-30*864e5),'Últimos 30 días')}</div>`; })()}
+    <div style="margin:10px 0 0;"><div class="hint" style="margin-bottom:4px;">Tiendas creadas:</div><div id="sup-datechips" style="display:flex; gap:6px; flex-wrap:wrap;">${supDateChips()}</div>
+      ${SUP.df==='rango' ? `<div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;"><label class="hint" style="flex:1; min-width:130px;">Desde<input class="field" type="date" id="sup-d1" value="${escapeHtml(SUP.d1||'')}" onchange="supSetRange()"></label><label class="hint" style="flex:1; min-width:130px;">Hasta<input class="field" type="date" id="sup-d2" value="${escapeHtml(SUP.d2||'')}" onchange="supSetRange()"></label></div>` : ''}</div>
     <div style="display:flex; gap:8px; margin:12px 0; flex-wrap:wrap;">
       <input class="field" style="flex:1; min-width:160px;" placeholder="Buscar por nombre, link o correo" value="${escapeHtml(SUP.q)}" oninput="SUP.q=this.value; supRenderStoresList()">
       <select class="field" style="width:auto;" onchange="SUP.st=this.value; supRenderStoresList()">${['todos','active','paused','banned','eliminadas'].map(x=>`<option value="${x}" ${SUP.st===x?'selected':''}>${{todos:'Todas',active:'Activas',paused:'Pausadas',banned:'Bloqueadas',eliminadas:'🗑️ Eliminadas'}[x]}</option>`).join('')}</select>
@@ -6984,14 +7012,14 @@ function supRenderStores(){
 function supRenderStoresList(){
   const box = document.getElementById('sup-stores'); if(!box) return;
   const q = (SUP.q||'').toLowerCase();
-  const list = SUP.stores.filter(s=>supMatchSt(s) && (!q || (s.name+' '+s.slug+' '+(s.owner_email||'')).toLowerCase().includes(q)));
+  const list = SUP.stores.filter(s=>supMatchSt(s) && supMatchDate(s) && (!q || (s.name+' '+s.slug+' '+(s.owner_email||'')).toLowerCase().includes(q)));
   if(!list.length){ box.innerHTML = emptyState('🏪','No hay tiendas con ese filtro.'); return; }
-  box.innerHTML = list.map(s=>{
+  box.innerHTML = `<div class="hint" style="margin-bottom:6px;">${list.length} tienda${list.length===1?'':'s'}${(SUP.df||'todas')!=='todas'?' creada'+(list.length===1?'':'s')+' en ese período':''}</div>` + list.map(s=>{
     const until = s.paid_until ? new Date(s.paid_until) : null;
     const exp = until && until.getTime() < Date.now();
     return `<div class="cart-item" style="display:block;">
-      <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;"><strong>${escapeHtml(s.name)}</strong>${supStoreStatusTag(s)}</div>
-      <div class="hint">${escapeHtml(s.slug)} · ${escapeHtml(s.owner_email||'—')} · creada ${new Date(s.created_at).toLocaleDateString('es-PY')}</div>
+      <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;"><strong>${escapeHtml(s.name)}${(Date.now()-new Date(s.created_at).getTime()) < 864e5 ? ' <span class="tag" style="color:#1a7f37;">🆕 Nueva</span>' : ''}</strong>${supStoreStatusTag(s)}</div>
+      <div class="hint">${escapeHtml(s.slug)} · ${escapeHtml(s.owner_email||'—')} · creada ${new Date(s.created_at).toLocaleDateString('es-PY')} ${new Date(s.created_at).toLocaleTimeString('es-PY',{hour:'2-digit',minute:'2-digit'})}</div>
       <div class="hint">Plan: <strong>${escapeHtml((s.plan&&s.plan.name)||'—')}</strong>${until?` · hasta ${until.toLocaleDateString('es-PY')}${exp?' <span style="color:#c0392b;">(vencido)</span>':''}`:''}${s.overrides&&Object.keys(s.overrides).length?' · <em>con ajustes propios</em>':''}</div>
       <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
         <a class="btn btn-mango btn-sm" href="${storeUrl(s.slug)}#/admin">🛠️ Entrar</a>
