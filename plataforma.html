@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>Catalogo_de_ventas_v71_2026-12-27_1200</title>
+<title>Catalogo_de_ventas_v72_2026-12-30_2215</title>
 <link rel="manifest" id="pwa-manifest">
 <meta name="theme-color" content="#F5F6F8">
 <meta name="description" content="Mirá los productos y pedí por WhatsApp.">
@@ -2292,21 +2292,53 @@ window.addEventListener('beforeinstallprompt', (e)=>{
   e.preventDefault();
   deferredInstallPrompt = e;
 });
-function isStandalone(){ try{ return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone===true; }catch(e){ return false; } }
+/* v72: pasos de instalación según el celular y el navegador; se oculta si ya se usa como app */
+try{ if(document.referrer && document.referrer.indexOf('android-app://')===0) sessionStorage.setItem('cv_twa','1'); }catch(e){}
+function isStandalone(){
+  try{ if((window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone===true) return true; }catch(e){}
+  try{ if(sessionStorage.getItem('cv_twa')==='1') return true; }catch(e){}
+  return false;
+}
+function instEnv(){
+  const ua = navigator.userAgent || '';
+  const ios = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/i.test(ua) && (navigator.maxTouchPoints||0) > 1);
+  const android = /android/i.test(ua);
+  const inapp = /FBAN|FBAV|FB_IAB|Instagram|MicroMessenger|WhatsApp|TikTok|Snapchat|Line\/|Messenger|Telegram/i.test(ua) || (android && /; wv\)/i.test(ua));
+  const iosOther = ios && /FxiOS|EdgiOS|OPiOS|CriOS/i.test(ua);
+  return {ios, android, inapp, iosOther};
+}
+function instCopyLink(){
+  const u = location.origin + location.pathname + location.search;
+  try{ navigator.clipboard.writeText(u).then(()=>toast('Link copiado ✅'), ()=>toast('No se pudo copiar.')); }catch(e){ toast('No se pudo copiar.'); }
+}
 function triggerInstall(){
+  if(isStandalone()){ toast('✅ Ya estás usando la app instalada.'); return; }
   if(deferredInstallPrompt){
     deferredInstallPrompt.prompt();
     deferredInstallPrompt.userChoice.finally(()=>{ deferredInstallPrompt = null; });
-  }else{
-    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    const old = document.getElementById('inst-help'); if(old) old.remove();
-    const d = document.createElement('div'); d.id = 'inst-help';
-    d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
-    d.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:380px;width:100%;padding:20px;"><h3 style="margin-top:0;">📲 Instalar en tu celular</h3>${ios
-      ? '<ol style="padding-left:20px;line-height:1.8;"><li>Tocá el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba) de Safari.</li><li>Elegí <b>«Agregar a pantalla de inicio»</b>.</li></ol>'
-      : '<ol style="padding-left:20px;line-height:1.8;"><li>Tocá el menú <b>⋮</b> de tu navegador (arriba a la derecha).</li><li>Elegí <b>«Instalar app»</b> o <b>«Agregar a pantalla de inicio»</b>.</li></ol>'}<button class="btn btn-mango btn-block" onclick="document.getElementById('inst-help').remove()">Entendido</button></div>`;
-    document.body.appendChild(d);
+    return;
   }
+  const E = instEnv(); let body = '';
+  const ol = (items)=>'<ol style="padding-left:20px;line-height:1.8;">'+items.map(x=>'<li>'+x+'</li>').join('')+'</ol>';
+  const copyBtn = '<button class="btn btn-outline btn-block" style="margin-bottom:8px;" onclick="instCopyLink()">📋 Copiar el link</button>';
+  if(E.ios && E.inapp){
+    body = '<p style="margin-top:0;">Estás dentro de otra app (WhatsApp, Instagram, etc.). Desde acá no se puede instalar.</p>' + ol(['Copiá el link con el botón de abajo.','Abrí <b>Safari</b> y pegalo.','Tocá <b>Compartir</b> (el cuadrado con la flecha hacia arriba) y elegí <b>«Añadir a pantalla de inicio»</b>.']) + copyBtn;
+  } else if(E.ios && E.iosOther){
+    body = ol(['Tocá el botón <b>Compartir</b> del navegador.','Elegí <b>«Añadir a pantalla de inicio»</b>.']) + '<p class="hint">Si esa opción no aparece, abrí el link en <b>Safari</b> y hacelo desde ahí.</p>' + copyBtn;
+  } else if(E.ios){
+    body = ol(['Tocá el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba) de Safari.','Deslizá y elegí <b>«Añadir a pantalla de inicio»</b>.','Tocá <b>Añadir</b>.']);
+  } else if(E.android && E.inapp){
+    body = '<p style="margin-top:0;">Estás dentro de otra app (WhatsApp, Instagram, etc.). Desde acá no se puede instalar.</p>' + ol(['Tocá el menú <b>⋮</b> y elegí <b>«Abrir en Chrome»</b> (o <b>«Abrir en el navegador»</b>).','Ya en Chrome, tocá <b>⋮</b> y elegí <b>«Instalar app»</b> o <b>«Agregar a pantalla de inicio»</b>.']) + copyBtn;
+  } else if(E.android){
+    body = ol(['Tocá el menú <b>⋮</b> de tu navegador (arriba a la derecha).','Elegí <b>«Instalar app»</b> o <b>«Agregar a pantalla de inicio»</b>.']);
+  } else {
+    body = ol(['En <b>Chrome</b> o <b>Edge</b>, buscá el ícono de instalar al final de la barra de direcciones (o el menú <b>⋮</b> → «Instalar»).','Si usás otro navegador, abrí el link en Chrome.']);
+  }
+  const old = document.getElementById('inst-help'); if(old) old.remove();
+  const d = document.createElement('div'); d.id = 'inst-help';
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+  d.innerHTML = `<div style="background:#fff;color:#222;border-radius:16px;max-width:380px;width:100%;max-height:90vh;overflow:auto;padding:20px;"><h3 style="margin-top:0;">📲 Instalar en tu celular</h3>${body}<button class="btn btn-mango btn-block" onclick="document.getElementById('inst-help').remove()">Entendido</button></div>`;
+  document.body.appendChild(d);
 }
 function installBarHtml(){
   try{
@@ -2415,7 +2447,7 @@ function renderHeader(){
 function renderFooter(){
   if(!STORE) return platFooter();
   const badge = feat('remove_badge') ? '' : `✨ Hecho con <a href="${platformUrl()}" style="color:inherit;">${escapeHtml(PLATFORM.name)}</a> · `;
-  return `<div style="text-align:center; padding:22px 16px 30px; color:var(--ink-soft); font-size:12px;">${badge}<a href="#" style="color:inherit;" onclick="triggerInstall(); return false;">📲 Instalar app</a> · <a href="#" style="color:inherit;" onclick="reportStore(); return false;">Denunciar</a> · <a href="#/terminos" style="color:inherit;">Términos</a>${appVerHtml()}</div>`;
+  return `<div style="text-align:center; padding:22px 16px 30px; color:var(--ink-soft); font-size:12px;">${badge}${isStandalone()?'':'<a href="#" style="color:inherit;" onclick="triggerInstall(); return false;">📲 Instalar app</a> · '}<a href="#" style="color:inherit;" onclick="reportStore(); return false;">Denunciar</a> · <a href="#/terminos" style="color:inherit;">Términos</a>${appVerHtml()}</div>`;
 }
 function renderPreviewBanner(){
   if(!previewMode) return '';
@@ -2791,7 +2823,7 @@ function viewBienvenida(){
         <p class="hint" style="margin-bottom:10px;">Para imprimir y pegar en tu local o tus bolsas de entrega.</p>
         <div id="qr-slot" style="display:flex; justify-content:center;"></div>
       </div>
-      <button class="btn btn-outline btn-block" style="margin-top:8px;" onclick="triggerInstall()">📲 Agregar esta tienda a la pantalla de inicio</button>
+      ${isStandalone()?'':`<button class="btn btn-outline btn-block" style="margin-top:8px;" onclick="triggerInstall()">📲 Agregar esta tienda a la pantalla de inicio</button>`}
       <button class="btn btn-mango btn-block" style="margin-top:8px;" onclick="navigate('#/admin/publicar')">Publicar mi primer producto</button>
     </div>
   </div>
@@ -6542,7 +6574,7 @@ function trackLoadOnce(){
    - Sin ese parámetro se muestra la página de la plataforma (crear tienda,
      mis tiendas y el panel del administrador general).
    ========================================================================= */
-const APP_VERSION = 'v71'; const APP_VERSION_FULL = 'v71 · 27/12/2026 12:00';
+const APP_VERSION = 'v72'; const APP_VERSION_FULL = 'v72 · 30/12/2026 22:15';
 function appVerHtml(){ return `<div style="opacity:.55; font-size:11px; margin-top:4px;">Versión ${APP_VERSION_FULL}</div>`; }
 const FEATURE_DEFS = [
   ['banner','📢 Banner de publicidad'],['welcome','👋 Pantalla de bienvenida'],
